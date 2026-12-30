@@ -3,36 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuckoo Monochord — Final Introductory Puzzle</title>
+  <title>Cuckoo Monochord — Connected Nodes</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">FINAL PUZZLE</span>
+        <span class="badge">DUAL NODES</span>
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
-        <div class="readout timer-box" id="timerBox">
-          <span class="label">TIMER</span>
-          <span class="value" id="timerText">1:15</span>
-        </div>
-        <div class="readout score-box">
-          <span class="label">SCORE</span>
-          <span class="value" id="scoreText">0</span>
-        </div>
-        <div class="readout error-box" id="errorBox">
-          <span class="label">ERRORS</span>
-          <span class="value" id="errorText">0</span>
+        <div class="readout">
+          <span class="label">ACTIVE NODE</span>
+          <span class="value" id="activeNodeText">Node 1</span>
         </div>
         <div class="readout">
-          <span class="label">ACTIVE</span>
-          <span class="value" id="activeStringText">String 1</span>
+          <span class="label">SEQUENCE</span>
+          <span class="value" id="seqText">Step 1 / 2</span>
         </div>
         <div class="readout">
           <span class="label">RATIO</span>
           <span class="value" id="ratioText">0.28</span>
+        </div>
+        <div class="readout">
+          <span class="label">PITCH</span>
+          <span class="value" id="freqText">786 Hz</span>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
       </div>
@@ -40,78 +36,70 @@
 
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
-        <div class="objective-title">
-          <strong>Final Introductory Puzzle:</strong> Complete all <strong>4 string divisions</strong> before the timer expires. Aim for dead-center accuracy and <strong>0 errors</strong>!
+        <div class="objective-title" id="objectiveTitle">
+          <strong>Step 1 of 2:</strong> Lock <strong>Node 1 at 1/2 (Octave)</strong>, then switch to <strong>Node 2</strong> to lock <strong>2/3 (Perfect Fifth)</strong>.
         </div>
         <div class="checklist">
-          <span class="chip" id="chipS1">
-            <span class="dot"></span> S1: 1/2 Octave
+          <span class="chip" id="chipSwitch">
+            <span class="dot"></span> Switch Nodes (Tab / Click)
           </span>
-          <span class="chip" id="chipS2">
-            <span class="dot"></span> S2: 2/3 Fifth
+          <span class="chip" id="chipMove">
+            <span class="dot"></span> Move Bridge (Drag / ← →)
           </span>
-          <span class="chip" id="chipS3">
-            <span class="dot"></span> S3: 3/4 Fourth
+          <span class="chip" id="chipN1">
+            <span class="dot"></span> 1. Node 1: 1/2
           </span>
-          <span class="chip" id="chipS4">
-            <span class="dot"></span> S4: 4/5 Major 3rd
-          </span>
-          <span class="chip" id="chipNoErr">
-            <span class="dot"></span> 0 Errors Bonus
+          <span class="chip" id="chipN2">
+            <span class="dot"></span> 2. Node 2: 2/3
           </span>
         </div>
       </section>
 
       <div class="feedback-banner neutral" id="feedbackBanner" role="status" aria-live="polite">
-        <span class="fb-icon" id="fbIcon">🎯</span>
-        <span class="fb-text" id="fbText">Position each bridge at its target ratio, then press <strong>Enter</strong> (or <strong>Lock Active</strong>) to score it without errors!</span>
+        <span class="fb-icon" id="fbIcon">🔗</span>
+        <span class="fb-text" id="fbText">Two monochord nodes are linked together. Complete <strong>Node 1 (1/2)</strong> first, then press <strong>Tab</strong> or click <strong>Node 2</strong> to continue the sequence!</span>
       </div>
 
       <div class="canvas-wrap">
-        <canvas id="monochordCanvas" width="1100" height="530" aria-label="Interactive four-string monochord"></canvas>
+        <canvas id="monochordCanvas" width="1100" height="390" aria-label="Two connected monochord nodes"></canvas>
       </div>
 
       <section class="controls">
-        <button id="lockActiveBtn" class="btn check">Lock Active String <kbd>Enter</kbd></button>
-        <button id="pluckActiveBtn" class="btn primary">Pluck Active <kbd>Space</kbd></button>
-        <button id="switchStringBtn" class="btn secondary">Switch String <kbd>↑/↓</kbd></button>
+        <button id="lockBtn" class="btn check">Lock Active Node <kbd>Enter</kbd></button>
+        <button id="pluckBtn" class="btn primary">Pluck Active <kbd>Space</kbd></button>
+        <button id="switchBtn" class="btn secondary">Switch Node <kbd>Tab</kbd></button>
         <button id="restartBtn" class="btn ghost">Restart</button>
         <div class="hints">
+          <span><kbd>1</kbd> / <kbd>2</kbd> or <kbd>Tab</kbd> Switch Node</span>
           <span><kbd>←</kbd> <kbd>→</kbd> Move Bridge</span>
           <span><kbd>Shift</kbd> Fine Tune</span>
-          <span><kbd>Drag</kbd> Any Bridge</span>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Result Modal -->
+  <!-- Complete Modal -->
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
-      <div class="modal-icon" id="modalIcon">🏆</div>
-      <h2 id="modalTitle">Level Complete!</h2>
-      <p class="modal-sub" id="modalSub">All 4 string divisions completed before time expired.</p>
-      <div class="discovery-card" id="modalStats">
+      <div class="modal-icon">🔗</div>
+      <h2 id="modalTitle">Nodes Synchronized!</h2>
+      <p class="modal-sub">You completed both connected monochord divisions in sequence.</p>
+      <div class="discovery-card">
         <div class="fact">
-          <span class="fact-label">FINAL SCORE</span>
-          <span class="fact-val" id="modalScore">0</span>
+          <span class="fact-label">NODE 1 (1/2)</span>
+          <span class="fact-val">440 Hz (A4)</span>
         </div>
-        <div class="fact-arrow">•</div>
+        <div class="fact-arrow">⟷</div>
         <div class="fact">
-          <span class="fact-label">ERRORS</span>
-          <span class="fact-val" id="modalErrors">0</span>
-        </div>
-        <div class="fact-arrow">•</div>
-        <div class="fact">
-          <span class="fact-label">TIME LEFT</span>
-          <span class="fact-val" id="modalTime">0:00</span>
+          <span class="fact-label">NODE 2 (2/3)</span>
+          <span class="fact-val">220 Hz (A3)</span>
         </div>
       </div>
-      <p class="modal-desc" id="modalDesc">
-        Accurate movements and error-free divisions earned you bonus points!
+      <p class="modal-desc">
+        Great job switching between the two connected nodes and positioning each movable bridge accurately.
       </p>
       <div class="modal-actions">
-        <button id="replayBtn" class="btn primary">Play Again</button>
+        <button id="replayBtn" class="btn primary">Replay Sequence</button>
         <button id="continueBtn" class="btn ghost">Keep Exploring</button>
       </div>
     </div>
