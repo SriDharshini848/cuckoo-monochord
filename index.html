@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cuckoo Monochord — Phase 1: String Division</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <span class="badge">PHASE 1</span>
+        <h1>Cuckoo Monochord</h1>
+      </div>
+      <div class="readouts">
+        <div class="readout">
+          <span class="label">BRIDGE</span>
+          <span class="value" id="ratioText">0.35</span>
+        </div>
+        <div class="readout">
+          <span class="label">LENGTH (L)</span>
+          <span class="value" id="lengthText">35%</span>
+        </div>
+        <div class="readout">
+          <span class="label">PITCH</span>
+          <span class="value" id="freqText">629 Hz</span>
+        </div>
+        <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
+      </div>
+    </header>
+
+    <main class="stage">
+      <section class="objective-bar" id="objectiveBar">
+        <div class="objective-title">
+          <strong>Goal:</strong> Divide the string in half (<strong>1/2 — Octave</strong>) by moving the bridge to the glowing marker, then pluck the string.
+        </div>
+        <div class="checklist">
+          <span class="chip" id="chipMouse">
+            <span class="dot"></span> Drag with Mouse
+          </span>
+          <span class="chip" id="chipKeys">
+            <span class="dot"></span> Move with ← / →
+          </span>
+          <span class="chip" id="chipPluck">
+            <span class="dot"></span> Pluck (Click / Space)
+          </span>
+          <span class="chip" id="chipDivide">
+            <span class="dot"></span> Divide at 1/2
+          </span>
+        </div>
+      </section>
+
+      <div class="canvas-wrap">
+        <canvas id="monochordCanvas" width="1100" height="380" aria-label="Interactive monochord"></canvas>
+      </div>
+
+      <section class="controls">
+        <button id="pluckLeftBtn" class="btn primary">Pluck Left String <kbd>Space</kbd></button>
+        <button id="pluckRightBtn" class="btn secondary">Pluck Right String <kbd>R</kbd></button>
+        <button id="pluckOpenBtn" class="btn ghost">Reference Open (A3) <kbd>O</kbd></button>
+        <div class="hints">
+          <span><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> Move Bridge</span>
+          <span><kbd>Shift</kbd> Fine Tune</span>
+          <span><kbd>Drag</kbd> Bridge with Mouse</span>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Phase Complete Modal -->
+  <div class="modal-backdrop hidden" id="completeModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div class="modal-icon">🎵</div>
+      <h2 id="modalTitle">Phase Complete!</h2>
+      <p class="modal-sub">You divided the string exactly in half (<strong>1 : 2</strong>).</p>
+      <div class="discovery-card">
+        <div class="fact">
+          <span class="fact-label">OPEN STRING</span>
+          <span class="fact-val">220 Hz (A3)</span>
+        </div>
+        <div class="fact-arrow">→</div>
+        <div class="fact">
+          <span class="fact-label">HALF STRING (1/2)</span>
+          <span class="fact-val">440 Hz (A4 — Octave)</span>
+        </div>
+      </div>
+      <p class="modal-desc">
+        Shortening a vibrating string to <strong>half its length</strong> doubles its frequency, producing a pitch one full <strong>octave</strong> higher.
+      </p>
+      <div class="modal-actions">
+        <button id="continueBtn" class="btn primary">Keep Exploring</button>
+        <button id="replayBtn" class="btn ghost">Replay Phase</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
