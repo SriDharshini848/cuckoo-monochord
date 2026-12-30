@@ -14,6 +14,10 @@
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
+        <div class="readout timer-box" id="timerBox">
+          <span class="label">TIMER</span>
+          <span class="value" id="timerText">1:00</span>
+        </div>
         <div class="readout score-box">
           <span class="label">SCORE</span>
           <span class="value" id="scoreText">0</span>
@@ -82,8 +86,8 @@
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-icon" id="modalIcon">🏆</div>
-      <h2 id="modalTitle">Chain Complete!</h2>
-      <p class="modal-sub" id="modalSub">All 3 connected nodes locked in sequence.</p>
+      <h2 id="modalTitle">Level 3 Unlocked!</h2>
+      <p class="modal-sub" id="modalSub">All 3 connected nodes completed before the countdown reached zero!</p>
       <div class="discovery-card">
         <div class="fact">
           <span class="fact-label">FINAL SCORE</span>

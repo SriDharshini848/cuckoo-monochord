@@ -3,6 +3,8 @@
   const ctx = canvas.getContext("2d");
 
   // UI elements
+  const timerBox = document.getElementById("timerBox");
+  const timerText = document.getElementById("timerText");
   const scoreText = document.getElementById("scoreText");
   const comboText = document.getElementById("comboText");
   const activeNodeText = document.getElementById("activeNodeText");
@@ -25,6 +27,9 @@
   const restartBtn = document.getElementById("restartBtn");
 
   const resultModal = document.getElementById("resultModal");
+  const modalIcon = document.getElementById("modalIcon");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalSub = document.getElementById("modalSub");
   const modalScore = document.getElementById("modalScore");
   const modalCombo = document.getElementById("modalCombo");
   const replayBtn = document.getElementById("replayBtn");
@@ -35,7 +40,8 @@
   const H = canvas.height;
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
-  const TOLERANCE = 0.03;
+  const TOLERANCE = 0.025;
+  const PUZZLE_DURATION = 60;
 
   // Three connected monochord nodes with visibly different string lengths
   const nodes = [
@@ -119,12 +125,22 @@
   let hoverIndex = -1;
   let muted = false;
   let completed = false;
+  let timedOut = false;
   let freePlay = false;
   let switched = false;
+  let timeLeft = PUZZLE_DURATION;
+  let timerStarted = false;
   let score = 0;
   let combo = 0;
   let maxCombo = 0;
   let pulsePhase = 0;
+
+  function formatTime(sec) {
+    const t = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(t / 60);
+    const s = t % 60;
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
 
   const keys = new Set();
   const floatingTexts = [];
@@ -231,6 +247,9 @@
     const n = nodes[activeIndex];
     scoreText.textContent = score;
     comboText.textContent = `x${combo}`;
+    timerText.textContent = formatTime(timeLeft);
+    timerBox.classList.toggle("warning", !completed && !timedOut && !freePlay && timeLeft <= 20 && timeLeft > 10);
+    timerBox.classList.toggle("danger", !completed && !timedOut && !freePlay && timeLeft <= 10);
     comboText.style.color = combo >= 2 ? "#ffd085" : combo === 1 ? "#5cd68d" : "#b5a392";
     activeNodeText.textContent = n.name;
     activeNodeText.style.color = n.accent;
@@ -262,6 +281,7 @@
   function setNodeRatio(idx, next) {
     const n = nodes[idx];
     if (n.locked && !freePlay) return;
+    if (!timerStarted && !completed && !timedOut && !freePlay) timerStarted = true;
     const clamped = Math.max(MIN_RATIO, Math.min(MAX_RATIO, next));
     if (Math.abs(clamped - n.ratio) > 0.0005) {
       n.ratio = clamped;
@@ -315,7 +335,12 @@
 
       const nextIdx = getNextUnlockedIndex();
       if (nextIdx === -1) {
-        setFeedback("correct", "🏆", `<strong>Chain Complete!</strong> Final Score: <strong>${score}</strong> • Max Combo: <strong>x${maxCombo}</strong>.`);
+        try { localStorage.setItem("cuckoo_level3_unlocked", "true"); } catch (_) {}
+        setFeedback("correct", "🔓", `<strong>Level 3 Unlocked!</strong> Final Score: <strong>${score}</strong> • Max Combo: <strong>x${maxCombo}</strong>.`);
+        modalIcon.textContent = "🔓";
+        modalTitle.textContent = "Level 3 Unlocked!";
+        modalTitle.style.color = "#5cd68d";
+        modalSub.textContent = `All 3 connected nodes completed with ${formatTime(timeLeft)} remaining!`;
         modalScore.textContent = score;
         modalCombo.textContent = `x${maxCombo}`;
         completed = true;
@@ -352,8 +377,11 @@
   function resetGame() {
     resultModal.classList.add("hidden");
     completed = false;
+    timedOut = false;
     freePlay = false;
     switched = false;
+    timeLeft = PUZZLE_DURATION;
+    timerStarted = false;
     activeIndex = 0;
     score = 0;
     combo = 0;
@@ -667,7 +695,24 @@
     lastTime = now;
     pulsePhase += dt;
 
-    if (!completed || freePlay) {
+    if (timerStarted && !completed && !timedOut && !freePlay) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        timedOut = true;
+        playErrorBuzz();
+        modalIcon.textContent = "⏰";
+        modalTitle.textContent = "Time's Up!";
+        modalTitle.style.color = "#f07e6e";
+        modalSub.textContent = "Complete all 3 nodes before 0:00 to unlock Level 3.";
+        modalScore.textContent = score;
+        modalCombo.textContent = `x${maxCombo}`;
+        resultModal.classList.remove("hidden");
+      }
+      updateUI();
+    }
+
+    if ((!completed && !timedOut) || freePlay) {
       const fine = keys.has("ShiftLeft") || keys.has("ShiftRight");
       const speed = fine ? 0.08 : 0.34;
       let delta = 0;
