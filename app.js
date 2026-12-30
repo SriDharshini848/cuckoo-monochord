@@ -60,6 +60,7 @@
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
+      pendulum: { angle: 0, speed: 1.9, maxAngle: 0.48, pull: 0.045, phase: 0 },
       accent: "#f4b95f",
     },
     {
@@ -83,6 +84,7 @@
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
+      pendulum: { angle: 0, speed: 2.35, maxAngle: 0.52, pull: 0.055, phase: 1.6 },
       accent: "#7bc8f6",
     },
     {
@@ -106,6 +108,7 @@
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
+      pendulum: { angle: 0, speed: 1.55, maxAngle: 0.45, pull: 0.04, phase: 3.1 },
       accent: "#d69df5",
     },
   ];
@@ -610,6 +613,36 @@
       ctx.lineWidth = isActive ? 2 : 1.5;
       ctx.stroke();
     }
+
+    // Moving pendulum mechanism mounted above the node
+    const pivX = n.boxX + n.boxW / 2;
+    const pivY = 18;
+    const rodLen = 52;
+    const bobX = pivX + Math.sin(n.pendulum.angle) * rodLen;
+    const bobY = pivY + Math.cos(n.pendulum.angle) * rodLen;
+
+    // Pivot bracket
+    ctx.fillStyle = "#8a7560";
+    ctx.beginPath();
+    ctx.arc(pivX, pivY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Rod
+    ctx.strokeStyle = n.locked ? "#5cd68d" : n.accent;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(pivX, pivY);
+    ctx.lineTo(bobX, bobY);
+    ctx.stroke();
+
+    // Pendulum bob
+    ctx.fillStyle = n.locked ? "#5cd68d" : n.accent;
+    ctx.beginPath();
+    ctx.arc(bobX, bobY, 8.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1a120a";
+    ctx.lineWidth = 1.5;
+    ctx.stroke();
   }
 
   function drawSegment(x1, x2, y0, vib, color) {
@@ -643,7 +676,20 @@
       if (delta !== 0) setNodeRatio(activeIndex, nodes[activeIndex].ratio + delta);
     }
 
-    nodes.forEach((n) => {
+    nodes.forEach((n, idx) => {
+      // Update pendulum swing & gentle bridge drift when unlocked
+      if (!n.locked) {
+        n.pendulum.phase += n.pendulum.speed * dt;
+        n.pendulum.angle = Math.sin(n.pendulum.phase) * n.pendulum.maxAngle;
+        if (draggingIndex !== idx) {
+          const drift = Math.sin(n.pendulum.angle) * n.pendulum.pull * dt;
+          n.ratio = Math.max(MIN_RATIO, Math.min(MAX_RATIO, n.ratio + drift));
+          if (idx === activeIndex) updateUI();
+        }
+      } else {
+        n.pendulum.angle *= Math.pow(0.05, dt);
+      }
+
       if (n.flashTimer > 0) n.flashTimer = Math.max(0, n.flashTimer - dt);
       if (n.vib.amp > 0.05) {
         n.vib.phase += n.vib.freq * 60 * dt * 2.2;
