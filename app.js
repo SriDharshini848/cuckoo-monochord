@@ -3,6 +3,8 @@
   const ctx = canvas.getContext("2d");
 
   // UI elements
+  const timerBox = document.getElementById("timerBox");
+  const timerText = document.getElementById("timerText");
   const activeNodeText = document.getElementById("activeNodeText");
   const seqText = document.getElementById("seqText");
   const ratioText = document.getElementById("ratioText");
@@ -25,6 +27,7 @@
   const restartBtn = document.getElementById("restartBtn");
 
   const resultModal = document.getElementById("resultModal");
+  const modalTitle = document.getElementById("modalTitle");
   const replayBtn = document.getElementById("replayBtn");
   const continueBtn = document.getElementById("continueBtn");
 
@@ -33,18 +36,19 @@
   const H = canvas.height;
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
-  const TOLERANCE = 0.03;
+  const TOLERANCE = 0.025;
+  const PUZZLE_DURATION = 30; // tight 30-second countdown challenge
 
-  // Two connected monochord nodes side-by-side
+  // Two connected monochord nodes side-by-side with distinct ratio targets
   const nodes = [
     {
       id: 0,
       name: "Node 1",
       noteOpen: "A3",
       baseFreq: 220,
-      targetRatio: 0.5,
-      targetLabel: "1/2",
-      targetName: "Octave (A4)",
+      targetRatio: 3 / 4,
+      targetLabel: "3/4",
+      targetName: "Fourth (D4)",
       boxX: 48,
       boxY: 78,
       boxW: 462,
@@ -65,9 +69,9 @@
       name: "Node 2",
       noteOpen: "D3",
       baseFreq: 146.83,
-      targetRatio: 2 / 3,
-      targetLabel: "2/3",
-      targetName: "Fifth (A3)",
+      targetRatio: 4 / 5,
+      targetLabel: "4/5",
+      targetName: "Major 3rd (F#3)",
       boxX: 590,
       boxY: 78,
       boxW: 462,
@@ -75,8 +79,8 @@
       nutX: 630,
       tailX: 1012,
       stringY: 196,
-      startRatio: 0.35,
-      ratio: 0.35,
+      startRatio: 0.32,
+      ratio: 0.32,
       locked: false,
       lastState: null,
       flashTimer: 0,
@@ -91,8 +95,16 @@
   let hoverIndex = -1;
   let muted = false;
   let completed = false;
+  let timedOut = false;
   let freePlay = false;
+  let timeLeft = PUZZLE_DURATION;
+  let timerStarted = false;
   let pulsePhase = 0;
+
+  function formatTime(sec) {
+    const t = Math.max(0, Math.ceil(sec));
+    return `0:${String(t).padStart(2, "0")}`;
+  }
 
   const progress = {
     switched: false,
@@ -207,15 +219,19 @@
     chipN1.classList.toggle("done", nodes[0].locked);
     chipN2.classList.toggle("done", nodes[1].locked);
 
+    timerText.textContent = formatTime(timeLeft);
+    timerBox.classList.toggle("warning", !completed && !timedOut && !freePlay && timeLeft <= 15 && timeLeft > 8);
+    timerBox.classList.toggle("danger", !completed && !timedOut && !freePlay && timeLeft <= 8);
+
     if (nodes[0].locked && !nodes[1].locked) {
       objectiveTitle.innerHTML =
-        `<strong>Step 2 of 2:</strong> Switch to <strong>Node 2</strong> (press <strong>Tab</strong> or click it) and lock at <strong>2/3 (Perfect Fifth)</strong>.`;
+        `<strong>Step 2 of 2:</strong> Switch to <strong>Node 2</strong> (press <strong>Tab</strong> or click it) and lock at <strong>4/5 (Major 3rd)</strong>!`;
     } else if (nodes.every((x) => x.locked)) {
       objectiveTitle.innerHTML =
         `<strong>Sequence Complete!</strong> Both connected nodes are synchronized.`;
     } else {
       objectiveTitle.innerHTML =
-        `<strong>Step 1 of 2:</strong> Lock <strong>Node 1 at 1/2 (Octave)</strong>, then switch to <strong>Node 2</strong> to lock <strong>2/3 (Perfect Fifth)</strong>.`;
+        `<strong>Step 1 of 2:</strong> Lock <strong>Node 1 at 3/4 (Fourth)</strong>, then switch to <strong>Node 2</strong> to lock <strong>4/5 (Major 3rd)</strong> before <strong>0:30</strong> ends!`;
     }
   }
 
@@ -231,6 +247,7 @@
   function setNodeRatio(idx, next) {
     const n = nodes[idx];
     if (n.locked && !freePlay) return;
+    if (!timerStarted && !completed && !timedOut && !freePlay) timerStarted = true;
     const clamped = Math.max(MIN_RATIO, Math.min(MAX_RATIO, next));
     if (Math.abs(clamped - n.ratio) > 0.0005) {
       n.ratio = clamped;
@@ -311,8 +328,13 @@
   function resetGame() {
     resultModal.classList.add("hidden");
     completed = false;
+    timedOut = false;
     freePlay = false;
+    timeLeft = PUZZLE_DURATION;
+    timerStarted = false;
     activeIndex = 0;
+    modalTitle.textContent = "Nodes Synchronized!";
+    modalTitle.style.color = "#5cd68d";
     progress.switched = false;
     progress.moved = false;
     nodes.forEach((n) => {
@@ -627,7 +649,20 @@
     lastTime = now;
     pulsePhase += dt;
 
-    if (!completed || freePlay) {
+    if (timerStarted && !completed && !timedOut && !freePlay) {
+      timeLeft -= dt;
+      if (timeLeft <= 0) {
+        timeLeft = 0;
+        timedOut = true;
+        playErrorBuzz();
+        modalTitle.textContent = "Time's Up!";
+        modalTitle.style.color = "#f07e6e";
+        resultModal.classList.remove("hidden");
+      }
+      updateUI();
+    }
+
+    if ((!completed && !timedOut) || freePlay) {
       const fine = keys.has("ShiftLeft") || keys.has("ShiftRight");
       const speed = fine ? 0.08 : 0.34;
       let delta = 0;

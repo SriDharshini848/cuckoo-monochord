@@ -14,6 +14,10 @@
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
+        <div class="readout timer-box" id="timerBox">
+          <span class="label">TIMER</span>
+          <span class="value" id="timerText">0:30</span>
+        </div>
         <div class="readout">
           <span class="label">ACTIVE NODE</span>
           <span class="value" id="activeNodeText">Node 1</span>
@@ -37,7 +41,7 @@
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
         <div class="objective-title" id="objectiveTitle">
-          <strong>Step 1 of 2:</strong> Lock <strong>Node 1 at 1/2 (Octave)</strong>, then switch to <strong>Node 2</strong> to lock <strong>2/3 (Perfect Fifth)</strong>.
+          <strong>Challenge:</strong> Match <strong>Node 1 → 3/4 (Fourth)</strong> and <strong>Node 2 → 4/5 (Major 3rd)</strong> before the <strong>0:30</strong> countdown ends!
         </div>
         <div class="checklist">
           <span class="chip" id="chipSwitch">
@@ -47,10 +51,10 @@
             <span class="dot"></span> Move Bridge (Drag / ← →)
           </span>
           <span class="chip" id="chipN1">
-            <span class="dot"></span> 1. Node 1: 1/2
+            <span class="dot"></span> 1. Node 1: 3/4
           </span>
           <span class="chip" id="chipN2">
-            <span class="dot"></span> 2. Node 2: 2/3
+            <span class="dot"></span> 2. Node 2: 4/5
           </span>
         </div>
       </section>
@@ -86,13 +90,13 @@
       <p class="modal-sub">You completed both connected monochord divisions in sequence.</p>
       <div class="discovery-card">
         <div class="fact">
-          <span class="fact-label">NODE 1 (1/2)</span>
-          <span class="fact-val">440 Hz (A4)</span>
+          <span class="fact-label">NODE 1 (3/4)</span>
+          <span class="fact-val">293 Hz (D4)</span>
         </div>
         <div class="fact-arrow">⟷</div>
         <div class="fact">
-          <span class="fact-label">NODE 2 (2/3)</span>
-          <span class="fact-val">220 Hz (A3)</span>
+          <span class="fact-label">NODE 2 (4/5)</span>
+          <span class="fact-val">184 Hz (F#3)</span>
         </div>
       </div>
       <p class="modal-desc">
