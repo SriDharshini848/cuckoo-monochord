@@ -3,20 +3,28 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuckoo Monochord — Two-String Ratio Puzzle</title>
+  <title>Cuckoo Monochord — Three-String Ratio Challenge</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">PHASE 2</span>
+        <span class="badge">PHASE 3</span>
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
         <div class="readout timer-box" id="timerBox">
           <span class="label">TIMER</span>
-          <span class="value" id="timerText">0:45</span>
+          <span class="value" id="timerText">1:00</span>
+        </div>
+        <div class="readout score-box">
+          <span class="label">SCORE</span>
+          <span class="value" id="scoreText">0</span>
+        </div>
+        <div class="readout error-box" id="errorBox">
+          <span class="label">ERRORS</span>
+          <span class="value" id="errorText">0</span>
         </div>
         <div class="readout">
           <span class="label">ACTIVE</span>
@@ -24,11 +32,7 @@
         </div>
         <div class="readout">
           <span class="label">RATIO</span>
-          <span class="value" id="ratioText">0.30</span>
-        </div>
-        <div class="readout">
-          <span class="label">PITCH</span>
-          <span class="value" id="freqText">733 Hz</span>
+          <span class="value" id="ratioText">0.28</span>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
       </div>
@@ -36,8 +40,8 @@
 
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
-        <div class="objective-title" id="objectiveTitle">
-          <strong>Goal:</strong> Position the movable bridge on <strong>both strings</strong> to match their target ratios before the timer runs out.
+        <div class="objective-title">
+          <strong>Goal:</strong> Complete all <strong>3 string divisions</strong> with <strong>0 errors</strong>. Dead-center accuracy awards <strong>+50 bonus points</strong>!
         </div>
         <div class="checklist">
           <span class="chip" id="chipS1">
@@ -46,61 +50,66 @@
           <span class="chip" id="chipS2">
             <span class="dot"></span> String 2: 2/3 (Fifth)
           </span>
-          <span class="chip" id="chipMouse">
-            <span class="dot"></span> Mouse Drag
+          <span class="chip" id="chipS3">
+            <span class="dot"></span> String 3: 3/4 (Fourth)
           </span>
-          <span class="chip" id="chipKeys">
-            <span class="dot"></span> Keyboard ← / →
+          <span class="chip" id="chipNoErr">
+            <span class="dot"></span> 0 Errors Bonus
           </span>
         </div>
       </section>
 
       <div class="feedback-banner neutral" id="feedbackBanner" role="status" aria-live="polite">
-        <span class="fb-icon" id="fbIcon">⏱️</span>
-        <span class="fb-text" id="fbText">Timer starts on your first move. Set <strong>String 1 → 1/2</strong> and <strong>String 2 → 2/3</strong>, then click <strong>Check Both Strings</strong> or press <strong>Enter</strong>.</span>
+        <span class="fb-icon" id="fbIcon">🎯</span>
+        <span class="fb-text" id="fbText">Position each bridge at its target ratio, then press <strong>Enter</strong> (or <strong>Lock Active</strong>) to score it without errors!</span>
       </div>
 
       <div class="canvas-wrap">
-        <canvas id="monochordCanvas" width="1100" height="420" aria-label="Interactive two-string monochord"></canvas>
+        <canvas id="monochordCanvas" width="1100" height="470" aria-label="Interactive three-string monochord"></canvas>
       </div>
 
       <section class="controls">
-        <button id="checkBothBtn" class="btn check">Check Both Strings <kbd>Enter</kbd></button>
+        <button id="lockActiveBtn" class="btn check">Lock Active String <kbd>Enter</kbd></button>
         <button id="pluckActiveBtn" class="btn primary">Pluck Active <kbd>Space</kbd></button>
         <button id="switchStringBtn" class="btn secondary">Switch String <kbd>↑/↓</kbd></button>
         <button id="restartBtn" class="btn ghost">Restart</button>
         <div class="hints">
           <span><kbd>←</kbd> <kbd>→</kbd> Move Bridge</span>
           <span><kbd>Shift</kbd> Fine Tune</span>
-          <span><kbd>Drag</kbd> Either Bridge</span>
+          <span><kbd>Drag</kbd> Any Bridge</span>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Result Modal (Win or Time Up) -->
+  <!-- Result Modal -->
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
-      <div class="modal-icon" id="modalIcon">🎵</div>
-      <h2 id="modalTitle">Puzzle Complete!</h2>
-      <p class="modal-sub" id="modalSub">Both strings are tuned accurately.</p>
+      <div class="modal-icon" id="modalIcon">🏆</div>
+      <h2 id="modalTitle">Flawless Victory!</h2>
+      <p class="modal-sub" id="modalSub">All 3 divisions completed.</p>
       <div class="discovery-card" id="modalStats">
         <div class="fact">
-          <span class="fact-label">STRING 1 (1/2)</span>
-          <span class="fact-val">440 Hz (A4)</span>
+          <span class="fact-label">FINAL SCORE</span>
+          <span class="fact-val" id="modalScore">0</span>
         </div>
-        <div class="fact-arrow">+</div>
+        <div class="fact-arrow">•</div>
         <div class="fact">
-          <span class="fact-label">STRING 2 (2/3)</span>
-          <span class="fact-val">220 Hz (A3)</span>
+          <span class="fact-label">ERRORS</span>
+          <span class="fact-val" id="modalErrors">0</span>
+        </div>
+        <div class="fact-arrow">•</div>
+        <div class="fact">
+          <span class="fact-label">TIME LEFT</span>
+          <span class="fact-val" id="modalTime">0:00</span>
         </div>
       </div>
       <p class="modal-desc" id="modalDesc">
-        You matched both ratios before the countdown reached zero!
+        Accurate movements and error-free divisions earned you bonus points!
       </p>
       <div class="modal-actions">
-        <button id="continueBtn" class="btn primary">Keep Exploring</button>
-        <button id="replayBtn" class="btn ghost">Play Again</button>
+        <button id="replayBtn" class="btn primary">Play Again</button>
+        <button id="continueBtn" class="btn ghost">Keep Exploring</button>
       </div>
     </div>
   </div>

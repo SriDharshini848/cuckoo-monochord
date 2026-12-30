@@ -91,6 +91,19 @@ body {
   min-width: 92px;
 }
 
+.readout.score-box .value {
+  color: #5cd68d;
+}
+
+.readout.error-box.has-error {
+  border-color: rgba(224, 108, 92, 0.75);
+  background: rgba(224, 108, 92, 0.16);
+}
+
+.readout.error-box.has-error .value {
+  color: #ff9c8f;
+}
+
 .readout.timer-box.warning {
   border-color: rgba(244, 185, 95, 0.7);
   background: rgba(244, 185, 95, 0.14);

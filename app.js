@@ -5,12 +5,14 @@
   // UI elements
   const timerBox = document.getElementById("timerBox");
   const timerText = document.getElementById("timerText");
+  const scoreText = document.getElementById("scoreText");
+  const errorBox = document.getElementById("errorBox");
+  const errorText = document.getElementById("errorText");
   const activeStringText = document.getElementById("activeStringText");
   const ratioText = document.getElementById("ratioText");
-  const freqText = document.getElementById("freqText");
   const muteBtn = document.getElementById("muteBtn");
 
-  const checkBothBtn = document.getElementById("checkBothBtn");
+  const lockActiveBtn = document.getElementById("lockActiveBtn");
   const pluckActiveBtn = document.getElementById("pluckActiveBtn");
   const switchStringBtn = document.getElementById("switchStringBtn");
   const restartBtn = document.getElementById("restartBtn");
@@ -21,31 +23,35 @@
 
   const chipS1 = document.getElementById("chipS1");
   const chipS2 = document.getElementById("chipS2");
-  const chipMouse = document.getElementById("chipMouse");
-  const chipKeys = document.getElementById("chipKeys");
+  const chipS3 = document.getElementById("chipS3");
+  const chipNoErr = document.getElementById("chipNoErr");
 
   const resultModal = document.getElementById("resultModal");
   const modalIcon = document.getElementById("modalIcon");
   const modalTitle = document.getElementById("modalTitle");
   const modalSub = document.getElementById("modalSub");
+  const modalScore = document.getElementById("modalScore");
+  const modalErrors = document.getElementById("modalErrors");
+  const modalTime = document.getElementById("modalTime");
   const modalDesc = document.getElementById("modalDesc");
   const continueBtn = document.getElementById("continueBtn");
   const replayBtn = document.getElementById("replayBtn");
 
-  // Canvas geometry
+  // Geometry
   const W = canvas.width;
   const H = canvas.height;
   const NUT_X = 120;
   const TAIL_X = W - 110;
   const STRING_LEN = TAIL_X - NUT_X;
 
-  // Monochord constants
+  // Game rules
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
   const TOLERANCE = 0.025; // +/- 2.5%
-  const PUZZLE_DURATION = 45; // seconds
+  const PERFECT_TOL = 0.009; // +/- 0.9% for bonus points
+  const PUZZLE_DURATION = 60;
 
-  // Two vibrating strings with different target ratios
+  // Three vibrating strings with distinct target ratios
   const strings = [
     {
       id: 0,
@@ -55,10 +61,11 @@
       targetRatio: 0.5,
       targetLabel: "1/2",
       targetName: "Octave (A4)",
-      y: 148,
-      ratio: 0.28,
+      y: 120,
+      startRatio: 0.25,
+      ratio: 0.25,
       locked: false,
-      lastState: null, // "correct" | "incorrect" | null
+      lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
       accent: "#f4b95f",
@@ -71,13 +78,31 @@
       targetRatio: 2 / 3,
       targetLabel: "2/3",
       targetName: "Fifth (A3)",
-      y: 274,
-      ratio: 0.36,
+      y: 235,
+      startRatio: 0.34,
+      ratio: 0.34,
       locked: false,
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
       accent: "#7bc8f6",
+    },
+    {
+      id: 2,
+      name: "String 3",
+      noteOpen: "G3",
+      baseFreq: 196,
+      targetRatio: 3 / 4,
+      targetLabel: "3/4",
+      targetName: "Fourth (C4)",
+      y: 350,
+      startRatio: 0.42,
+      ratio: 0.42,
+      locked: false,
+      lastState: null,
+      flashTimer: 0,
+      vib: { amp: 0, phase: 0, freq: 1 },
+      accent: "#d69df5",
     },
   ];
 
@@ -87,13 +112,15 @@
   let hoverIndex = -1;
   let muted = false;
 
+  let score = 0;
+  let errors = 0;
   let timeLeft = PUZZLE_DURATION;
   let timerStarted = false;
   let gameOver = false;
   let freePlay = false;
 
-  const progress = { mouse: false, keys: false };
   const keys = new Set();
+  const floatingTexts = [];
   let ripple = { active: false, x: 0, y: 0, r: 0, alpha: 0, color: "244, 185, 95" };
 
   // Web Audio
@@ -106,7 +133,7 @@
     if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
   }
 
-  function playStringTone(freq, duration = 1.6) {
+  function playStringTone(freq, duration = 1.5) {
     if (muted) return;
     ensureAudio();
     if (!audioCtx) return;
@@ -130,7 +157,7 @@
     osc2.type = "sawtooth";
     osc2.frequency.setValueAtTime(freq, now);
     const g2 = audioCtx.createGain();
-    g2.gain.value = 0.2;
+    g2.gain.value = 0.18;
 
     osc1.connect(filter);
     osc2.connect(g2);
@@ -153,14 +180,14 @@
     const gain = audioCtx.createGain();
     osc.type = "sawtooth";
     osc.frequency.setValueAtTime(145, now);
-    osc.frequency.linearRampToValueAtTime(110, now + 0.18);
+    osc.frequency.linearRampToValueAtTime(108, now + 0.2);
     gain.gain.setValueAtTime(0.001, now);
-    gain.gain.linearRampToValueAtTime(0.11, now + 0.015);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     osc.start(now);
-    osc.stop(now + 0.24);
+    osc.stop(now + 0.25);
   }
 
   function getBridgeX(s) {
@@ -171,8 +198,16 @@
     return s.baseFreq / s.ratio;
   }
 
+  function getDiff(s) {
+    return Math.abs(s.ratio - s.targetRatio);
+  }
+
   function isOnTarget(s) {
-    return Math.abs(s.ratio - s.targetRatio) <= TOLERANCE;
+    return getDiff(s) <= TOLERANCE;
+  }
+
+  function isPerfect(s) {
+    return getDiff(s) <= PERFECT_TOL;
   }
 
   function formatTime(sec) {
@@ -182,10 +217,8 @@
     return `${m}:${String(s).padStart(2, "0")}`;
   }
 
-  function startTimerIfNeeded() {
-    if (!timerStarted && !gameOver && !freePlay) {
-      timerStarted = true;
-    }
+  function spawnFloat(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, alpha: 1, vy: -42 });
   }
 
   function setFeedback(type, icon, htmlText) {
@@ -199,33 +232,38 @@
     }
   }
 
-  function updateUI() {
-    const s = strings[activeIndex];
-    const f = Math.round(getFreq(s));
-    activeStringText.textContent = s.name;
-    ratioText.textContent = s.ratio.toFixed(2);
-    freqText.textContent = isOnTarget(s) ? `${f} Hz ✓` : `${f} Hz`;
-    freqText.style.color = isOnTarget(s) ? "#5cd68d" : s.accent;
-
-    timerText.textContent = formatTime(timeLeft);
-    timerBox.classList.toggle("warning", !gameOver && !freePlay && timeLeft <= 15 && timeLeft > 10);
-    timerBox.classList.toggle("danger", !gameOver && !freePlay && timeLeft <= 10);
-
-    chipS1.classList.toggle("done", strings[0].locked || isOnTarget(strings[0]));
-    chipS2.classList.toggle("done", strings[1].locked || isOnTarget(strings[1]));
-    chipMouse.classList.toggle("done", progress.mouse);
-    chipKeys.classList.toggle("done", progress.keys);
+  function startTimerIfNeeded() {
+    if (!timerStarted && !gameOver && !freePlay) {
+      timerStarted = true;
+    }
   }
 
-  function setBridgeRatio(idx, next, source) {
-    startTimerIfNeeded();
+  function updateUI() {
+    const s = strings[activeIndex];
+    activeStringText.textContent = s.name;
+    ratioText.textContent = s.ratio.toFixed(2);
+    scoreText.textContent = score;
+    errorText.textContent = errors;
+    errorBox.classList.toggle("has-error", errors > 0);
+
+    timerText.textContent = formatTime(timeLeft);
+    timerBox.classList.toggle("warning", !gameOver && !freePlay && timeLeft <= 20 && timeLeft > 10);
+    timerBox.classList.toggle("danger", !gameOver && !freePlay && timeLeft <= 10);
+
+    chipS1.classList.toggle("done", strings[0].locked);
+    chipS2.classList.toggle("done", strings[1].locked);
+    chipS3.classList.toggle("done", strings[2].locked);
+    chipNoErr.classList.toggle("done", errors === 0 && strings.every((st) => st.locked));
+  }
+
+  function setBridgeRatio(idx, next) {
     const s = strings[idx];
+    if (s.locked && !freePlay) return;
+    startTimerIfNeeded();
     const clamped = Math.max(MIN_RATIO, Math.min(MAX_RATIO, next));
     if (Math.abs(clamped - s.ratio) > 0.0005) {
       s.ratio = clamped;
       s.lastState = null;
-      if (source === "mouse") progress.mouse = true;
-      if (source === "keys") progress.keys = true;
       updateUI();
     }
   }
@@ -238,7 +276,7 @@
     startTimerIfNeeded();
     const s = strings[idx];
     const freq = getFreq(s);
-    s.vib.amp = 18;
+    s.vib.amp = 16;
     s.vib.phase = 0;
     s.vib.freq = Math.max(0.22, freq / 900);
     playStringTone(freq);
@@ -247,87 +285,127 @@
 
   function showModal(won) {
     gameOver = true;
+    modalScore.textContent = score;
+    modalErrors.textContent = errors;
+    modalTime.textContent = formatTime(timeLeft);
+
     if (won) {
-      const used = Math.round(PUZZLE_DURATION - timeLeft);
-      modalIcon.textContent = "🎉";
-      modalTitle.textContent = "Puzzle Complete!";
+      const flawless = errors === 0;
+      modalIcon.textContent = flawless ? "🏆" : "🎵";
+      modalTitle.textContent = flawless ? "Flawless Victory!" : "Puzzle Complete!";
       modalTitle.style.color = "#5cd68d";
-      modalSub.innerHTML = `Both strings tuned accurately with <strong>${formatTime(timeLeft)}</strong> remaining!`;
-      modalDesc.textContent = `Completed in ${used} seconds. You positioned String 1 at 1/2 (Octave) and String 2 at 2/3 (Perfect Fifth).`;
+      modalSub.textContent = flawless
+        ? "All 3 divisions locked with ZERO positioning errors!"
+        : `All 3 divisions locked with ${errors} error${errors > 1 ? "s" : ""}.`;
+      modalDesc.textContent = flawless
+        ? "You earned the +100 Flawless Bonus plus time and precision bonuses!"
+        : "Replay and lock all 3 strings with 0 errors to earn the +100 Flawless Bonus.";
     } else {
       modalIcon.textContent = "⏰";
       modalTitle.textContent = "Time's Up!";
       modalTitle.style.color = "#f07e6e";
-      modalSub.innerHTML = `The countdown reached <strong>0:00</strong> before both strings were locked.`;
-      modalDesc.textContent = `Try again — use Arrow keys or drag both bridges to 1/2 (0.50) and 2/3 (0.67).`;
+      modalSub.textContent = "The countdown reached 0:00 before all 3 strings were locked.";
+      modalDesc.textContent = "Use Arrow keys + Shift for fine tuning, and lock each string accurately!";
     }
     resultModal.classList.remove("hidden");
   }
 
-  function checkBothStrings() {
+  function lockActiveString() {
     if (gameOver && !freePlay) return;
     startTimerIfNeeded();
-
-    const ok1 = isOnTarget(strings[0]);
-    const ok2 = isOnTarget(strings[1]);
-
-    strings[0].lastState = ok1 ? "correct" : "incorrect";
-    strings[1].lastState = ok2 ? "correct" : "incorrect";
-    strings[0].flashTimer = 1.2;
-    strings[1].flashTimer = 1.2;
-
-    if (ok1 && ok2) {
-      strings[0].locked = true;
-      strings[1].locked = true;
-      playStringTone(getFreq(strings[0]), 1.6);
-      setTimeout(() => playStringTone(getFreq(strings[1]), 1.6), 120);
-      triggerRipple(getBridgeX(strings[0]), strings[0].y, "92, 214, 141");
-      setFeedback("correct", "✅", `<strong>Correct!</strong> Both strings match their target ratios: <strong>String 1 = 1/2</strong> and <strong>String 2 = 2/3</strong>!`);
-      updateUI();
-      if (!freePlay) {
-        setTimeout(() => showModal(true), 600);
+    const s = strings[activeIndex];
+    if (s.locked) {
+      const nextIdx = strings.findIndex((st) => !st.locked);
+      if (nextIdx !== -1) {
+        activeIndex = nextIdx;
+        updateUI();
       }
       return;
     }
 
-    playErrorBuzz();
-    const hints = [];
-    strings.forEach((s, idx) => {
-      if (isOnTarget(s)) {
-        hints.push(`<strong>${s.name} ✓</strong>`);
-      } else {
-        const diff = s.targetRatio - s.ratio;
-        const dir = diff > 0 ? "right →" : "← left";
-        const pct = Math.abs(Math.round(diff * 100));
-        hints.push(`<strong>${s.name}</strong>: move ${pct}% ${dir}`);
-        if (idx === 0 && ok2) activeIndex = 0;
-        if (idx === 1 && ok1) activeIndex = 1;
+    if (isOnTarget(s)) {
+      s.locked = true;
+      s.lastState = "correct";
+      s.flashTimer = 1.0;
+
+      let gained = 100;
+      const perfect = isPerfect(s);
+      if (perfect) gained += 50;
+      score += gained;
+
+      const bx = getBridgeX(s);
+      spawnFloat(
+        bx,
+        s.y - 26,
+        perfect ? `+${gained} PERFECT!` : `+${gained} ✓`,
+        perfect ? "#ffd085" : "#5cd68d"
+      );
+      playStringTone(getFreq(s), 1.6);
+      triggerRipple(bx, s.y, "92, 214, 141");
+
+      if (strings.every((st) => st.locked)) {
+        const timeBonus = Math.round(timeLeft) * 5;
+        const flawlessBonus = errors === 0 ? 100 : 0;
+        score += timeBonus + flawlessBonus;
+        setFeedback(
+          "correct",
+          "🏆",
+          `<strong>All 3 divisions locked!</strong> +${timeBonus} time bonus${flawlessBonus ? " +100 Flawless Bonus!" : "."}`
+        );
+        updateUI();
+        if (!freePlay) {
+          setTimeout(() => showModal(true), 650);
+        }
+        return;
       }
-    });
-    setFeedback("incorrect", "❌", `<strong>Not quite!</strong> ${hints.join(" &nbsp;|&nbsp; ")}`);
-    updateUI();
+
+      const nextIdx = strings.findIndex((st) => !st.locked);
+      setFeedback(
+        "correct",
+        "✅",
+        `<strong>${s.name} locked!</strong> (${perfect ? "Dead-center +50 bonus!" : "+100 pts"}) Now align <strong>${strings[nextIdx].name} (${strings[nextIdx].targetLabel})</strong>.`
+      );
+      activeIndex = nextIdx;
+      updateUI();
+    } else {
+      errors += 1;
+      s.lastState = "incorrect";
+      s.flashTimer = 1.0;
+      playErrorBuzz();
+      const diff = s.targetRatio - s.ratio;
+      const dir = diff > 0 ? "right →" : "← left";
+      const pct = Math.abs(Math.round(diff * 100));
+      spawnFloat(getBridgeX(s), s.y - 24, "ERROR!", "#ff9c8f");
+      triggerRipple(getBridgeX(s), s.y, "224, 108, 92");
+      setFeedback(
+        "incorrect",
+        "❌",
+        `<strong>Positioning Error!</strong> ${s.name} is ${pct}% too far ${dir === "right →" ? "left" : "right"}. Move <strong>${pct}% ${dir}</strong> to hit <strong>${s.targetLabel}</strong>.`
+      );
+      updateUI();
+    }
   }
 
   function resetGame() {
     resultModal.classList.add("hidden");
+    score = 0;
+    errors = 0;
     timeLeft = PUZZLE_DURATION;
     timerStarted = false;
     gameOver = false;
     freePlay = false;
     activeIndex = 0;
-    strings[0].ratio = 0.28;
-    strings[1].ratio = 0.36;
+    floatingTexts.length = 0;
     strings.forEach((s) => {
+      s.ratio = s.startRatio;
       s.locked = false;
       s.lastState = null;
       s.flashTimer = 0;
     });
-    progress.mouse = false;
-    progress.keys = false;
     setFeedback(
       "neutral",
-      "⏱️",
-      "Timer starts on your first move. Set <strong>String 1 → 1/2</strong> and <strong>String 2 → 2/3</strong>, then click <strong>Check Both Strings</strong> or press <strong>Enter</strong>."
+      "🎯",
+      "Position each bridge at its target ratio, then press <strong>Enter</strong> (or <strong>Lock Active</strong>) to score it without errors!"
     );
     updateUI();
   }
@@ -344,8 +422,7 @@
   function hitTestBridge(x, y) {
     for (let i = 0; i < strings.length; i++) {
       const s = strings[i];
-      const bx = getBridgeX(s);
-      if (Math.abs(x - bx) <= 28 && Math.abs(y - (s.y + 10)) <= 42) {
+      if (Math.abs(x - getBridgeX(s)) <= 28 && Math.abs(y - (s.y + 10)) <= 36) {
         return i;
       }
     }
@@ -359,16 +436,17 @@
     const hit = hitTestBridge(pos.x, pos.y);
     if (hit !== -1) {
       activeIndex = hit;
-      draggingIndex = hit;
-      canvas.setPointerCapture(e.pointerId);
-      canvas.style.cursor = "grabbing";
+      if (!strings[hit].locked || freePlay) {
+        draggingIndex = hit;
+        canvas.setPointerCapture(e.pointerId);
+        canvas.style.cursor = "grabbing";
+      }
       updateUI();
       return;
     }
-    // Check if player clicked on either string to select & pluck it
     for (let i = 0; i < strings.length; i++) {
       const s = strings[i];
-      if (pos.x >= NUT_X && pos.x <= TAIL_X && Math.abs(pos.y - s.y) <= 32) {
+      if (pos.x >= NUT_X && pos.x <= TAIL_X && Math.abs(pos.y - s.y) <= 28) {
         activeIndex = i;
         pluckString(i);
         updateUI();
@@ -380,15 +458,12 @@
   canvas.addEventListener("pointermove", (e) => {
     const pos = getCanvasPos(e);
     if (draggingIndex !== -1) {
-      setBridgeRatio(draggingIndex, (pos.x - NUT_X) / STRING_LEN, "mouse");
+      setBridgeRatio(draggingIndex, (pos.x - NUT_X) / STRING_LEN);
       return;
     }
     hoverIndex = hitTestBridge(pos.x, pos.y);
-    if (hoverIndex !== -1) canvas.style.cursor = "grab";
-    else {
-      const nearString = strings.some((s) => pos.x >= NUT_X && pos.x <= TAIL_X && Math.abs(pos.y - s.y) <= 28);
-      canvas.style.cursor = nearString ? "pointer" : "default";
-    }
+    if (hoverIndex !== -1 && (!strings[hoverIndex].locked || freePlay)) canvas.style.cursor = "grab";
+    else canvas.style.cursor = "default";
   });
 
   function stopDrag(e) {
@@ -401,13 +476,17 @@
   canvas.addEventListener("pointerup", stopDrag);
   canvas.addEventListener("pointercancel", stopDrag);
 
-  // Keyboard controls
   window.addEventListener("keydown", (e) => {
     if (["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Space"].includes(e.code)) {
       e.preventDefault();
     }
-    if (e.code === "ArrowUp" || e.code === "ArrowDown" || e.code === "KeyW" || e.code === "KeyS") {
-      activeIndex = activeIndex === 0 ? 1 : 0;
+    if (e.code === "ArrowUp" || e.code === "KeyW") {
+      activeIndex = (activeIndex + strings.length - 1) % strings.length;
+      updateUI();
+      return;
+    }
+    if (e.code === "ArrowDown" || e.code === "KeyS") {
+      activeIndex = (activeIndex + 1) % strings.length;
       updateUI();
       return;
     }
@@ -416,7 +495,7 @@
       return;
     }
     if (e.code === "Enter" && !e.repeat) {
-      checkBothStrings();
+      lockActiveString();
       return;
     }
     keys.add(e.code);
@@ -424,11 +503,10 @@
 
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
-  // Buttons
-  checkBothBtn.addEventListener("click", checkBothStrings);
+  lockActiveBtn.addEventListener("click", lockActiveString);
   pluckActiveBtn.addEventListener("click", () => pluckString(activeIndex));
   switchStringBtn.addEventListener("click", () => {
-    activeIndex = activeIndex === 0 ? 1 : 0;
+    activeIndex = (activeIndex + 1) % strings.length;
     updateUI();
   });
   restartBtn.addEventListener("click", resetGame);
@@ -443,7 +521,7 @@
     muteBtn.textContent = muted ? "🔇" : "🔊";
   });
 
-  // Rendering helpers
+  // Rendering
   function roundRect(x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -465,11 +543,10 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Soundbox body behind both strings
     const boxX = 72;
-    const boxY = 72;
+    const boxY = 50;
     const boxW = W - 144;
-    const boxH = 286;
+    const boxH = 370;
 
     ctx.fillStyle = "rgba(0,0,0,0.48)";
     roundRect(boxX + 4, boxY + 12, boxW, boxH, 16);
@@ -488,19 +565,11 @@
     roundRect(boxX, boxY, boxW, boxH, 14);
     ctx.stroke();
 
-    // Subtle divider between string lanes
-    ctx.strokeStyle = "rgba(255, 220, 175, 0.14)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.moveTo(NUT_X - 24, 210);
-    ctx.lineTo(TAIL_X + 24, 210);
-    ctx.stroke();
-
-    // Fixed end bridges (shared wooden nut & tailpiece)
+    // Shared end bridges
     ctx.fillStyle = "#d9c2a3";
-    roundRect(NUT_X - 8, 92, 16, 240, 4);
+    roundRect(NUT_X - 8, 70, 16, 330, 4);
     ctx.fill();
-    roundRect(TAIL_X - 8, 92, 16, 240, 4);
+    roundRect(TAIL_X - 8, 70, 16, 330, 4);
     ctx.fill();
   }
 
@@ -512,59 +581,53 @@
     const tx = NUT_X + s.targetRatio * STRING_LEN;
     const zoneW = TOLERANCE * 2 * STRING_LEN;
 
-    // Active row highlight
     if (isActive) {
-      ctx.fillStyle = "rgba(255, 255, 255, 0.045)";
-      roundRect(NUT_X - 20, s.y - 54, STRING_LEN + 40, 108, 10);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+      roundRect(NUT_X - 18, s.y - 48, STRING_LEN + 36, 96, 10);
       ctx.fill();
     }
 
-    // Left string label
+    // String label
     ctx.font = "700 13px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "right";
-    ctx.fillStyle = isActive ? s.accent : "rgba(245, 237, 227, 0.65)";
-    ctx.fillText(s.name, NUT_X - 18, s.y - 2);
+    ctx.fillStyle = s.locked ? "#5cd68d" : isActive ? s.accent : "rgba(245, 237, 227, 0.65)";
+    ctx.fillText(s.locked ? `${s.name} ✓` : s.name, NUT_X - 18, s.y - 2);
     ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = "rgba(245, 237, 227, 0.5)";
     ctx.fillText(s.noteOpen, NUT_X - 18, s.y + 14);
 
-    // Target zone behind string
-    ctx.fillStyle = aligned
-      ? "rgba(92, 214, 141, 0.24)"
-      : "rgba(244, 185, 95, 0.14)";
-    ctx.fillRect(tx - zoneW / 2, s.y - 38, zoneW, 74);
+    // Target zone
+    ctx.fillStyle = s.locked || aligned ? "rgba(92, 214, 141, 0.24)" : "rgba(244, 185, 95, 0.13)";
+    ctx.fillRect(tx - zoneW / 2, s.y - 34, zoneW, 66);
 
-    // Dashed target line
     ctx.save();
     ctx.setLineDash([4, 4]);
-    ctx.strokeStyle = aligned ? "#5cd68d" : s.accent;
+    ctx.strokeStyle = s.locked || aligned ? "#5cd68d" : s.accent;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(tx, s.y - 38);
-    ctx.lineTo(tx, s.y + 36);
+    ctx.moveTo(tx, s.y - 34);
+    ctx.lineTo(tx, s.y + 32);
     ctx.stroke();
     ctx.restore();
 
-    // Target pill above
+    // Target badge
     ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    const pillText = aligned ? `${s.targetLabel} LOCKED ✓` : `TARGET: ${s.targetLabel}`;
-    const pillW = aligned ? 96 : 86;
-    ctx.fillStyle = aligned ? "#5cd68d" : s.accent;
-    roundRect(tx - pillW / 2, s.y - 58, pillW, 20, 10);
+    const pillText = s.locked ? `${s.targetLabel} LOCKED ✓` : `TARGET: ${s.targetLabel}`;
+    const pillW = s.locked ? 96 : 86;
+    ctx.fillStyle = s.locked || aligned ? "#5cd68d" : s.accent;
+    roundRect(tx - pillW / 2, s.y - 52, pillW, 19, 9);
     ctx.fill();
     ctx.fillStyle = "#16100a";
-    ctx.fillText(pillText, tx, s.y - 44);
+    ctx.fillText(pillText, tx, s.y - 39);
 
-    // Vibrating left segment
-    drawSegment(NUT_X, bx, s.y, s.vib, isErr ? "incorrect" : aligned ? "correct" : s.accent);
-    // Passive right segment
+    // String segments
+    drawSegment(NUT_X, bx, s.y, s.vib, isErr ? "incorrect" : s.locked || aligned ? "correct" : s.accent);
     drawSegment(bx, TAIL_X, s.y, { amp: 0, phase: 0 }, "#8b7a68");
 
-    // Ratio readout near active segment
     ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = isErr ? "#ff9f92" : aligned ? "#5cd68d" : "rgba(245, 237, 227, 0.85)";
-    ctx.fillText(`${Math.round(s.ratio * 100)}% (${Math.round(getFreq(s))} Hz)`, (NUT_X + bx) / 2, s.y - 18);
+    ctx.fillStyle = isErr ? "#ff9f92" : s.locked || aligned ? "#5cd68d" : "rgba(245, 237, 227, 0.85)";
+    ctx.fillText(`${Math.round(s.ratio * 100)}% (${Math.round(getFreq(s))} Hz)`, (NUT_X + bx) / 2, s.y - 16);
 
     // Movable bridge
     const grad = ctx.createLinearGradient(bx - 14, 0, bx + 14, 0);
@@ -572,7 +635,7 @@
       grad.addColorStop(0, "#b84637");
       grad.addColorStop(0.5, "#f07e6e");
       grad.addColorStop(1, "#8f3125");
-    } else if (aligned) {
+    } else if (s.locked || aligned) {
       grad.addColorStop(0, "#3d9c66");
       grad.addColorStop(0.5, "#6ae69c");
       grad.addColorStop(1, "#2f7d51");
@@ -583,8 +646,8 @@
     }
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(bx - 14, s.y + 30);
-    ctx.lineTo(bx + 14, s.y + 30);
+    ctx.moveTo(bx - 14, s.y + 26);
+    ctx.lineTo(bx + 14, s.y + 26);
     ctx.lineTo(bx + 6, s.y - 3);
     ctx.lineTo(bx - 6, s.y - 3);
     ctx.closePath();
@@ -603,8 +666,7 @@
   function drawSegment(x1, x2, y0, vib, color) {
     const segLen = x2 - x1;
     const steps = 48;
-    ctx.strokeStyle =
-      color === "correct" ? "#a8f0c3" : color === "incorrect" ? "#ffb0a6" : color;
+    ctx.strokeStyle = color === "correct" ? "#a8f0c3" : color === "incorrect" ? "#ffb0a6" : color;
     ctx.lineWidth = vib.amp > 1 ? 3 : 2.2;
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
@@ -628,13 +690,23 @@
     ctx.restore();
   }
 
-  // Main loop
+  function drawFloatingTexts() {
+    ctx.font = "800 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    floatingTexts.forEach((ft) => {
+      ctx.save();
+      ctx.globalAlpha = ft.alpha;
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
+  }
+
   let lastTime = performance.now();
   function loop(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
-    // Countdown timer
     if (timerStarted && !gameOver && !freePlay) {
       timeLeft -= dt;
       if (timeLeft <= 0) {
@@ -645,7 +717,6 @@
       updateUI();
     }
 
-    // Continuous keyboard movement on active string
     if (!gameOver || freePlay) {
       const fine = keys.has("ShiftLeft") || keys.has("ShiftRight");
       const speed = fine ? 0.08 : 0.34;
@@ -653,11 +724,10 @@
       if (keys.has("ArrowLeft") || keys.has("KeyA")) delta -= speed * dt;
       if (keys.has("ArrowRight") || keys.has("KeyD")) delta += speed * dt;
       if (delta !== 0) {
-        setBridgeRatio(activeIndex, strings[activeIndex].ratio + delta, "keys");
+        setBridgeRatio(activeIndex, strings[activeIndex].ratio + delta);
       }
     }
 
-    // Update string vibrations & flashes
     strings.forEach((s) => {
       if (s.flashTimer > 0) s.flashTimer = Math.max(0, s.flashTimer - dt);
       if (s.vib.amp > 0.05) {
@@ -674,10 +744,17 @@
       if (ripple.alpha <= 0) ripple.active = false;
     }
 
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.alpha -= 0.9 * dt;
+      if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+
     drawBackgroundAndBox();
-    drawStringRow(strings[0], 0);
-    drawStringRow(strings[1], 1);
+    strings.forEach((s, idx) => drawStringRow(s, idx));
     drawRipple();
+    drawFloatingTexts();
 
     requestAnimationFrame(loop);
   }
