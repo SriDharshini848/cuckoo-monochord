@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuckoo Monochord — Three-String Ratio Challenge</title>
+  <title>Cuckoo Monochord — Final Introductory Puzzle</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">PHASE 3</span>
+        <span class="badge">FINAL PUZZLE</span>
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
         <div class="readout timer-box" id="timerBox">
           <span class="label">TIMER</span>
-          <span class="value" id="timerText">1:00</span>
+          <span class="value" id="timerText">1:15</span>
         </div>
         <div class="readout score-box">
           <span class="label">SCORE</span>
@@ -41,17 +41,20 @@
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
         <div class="objective-title">
-          <strong>Goal:</strong> Complete all <strong>3 string divisions</strong> with <strong>0 errors</strong>. Dead-center accuracy awards <strong>+50 bonus points</strong>!
+          <strong>Final Introductory Puzzle:</strong> Complete all <strong>4 string divisions</strong> before the timer expires. Aim for dead-center accuracy and <strong>0 errors</strong>!
         </div>
         <div class="checklist">
           <span class="chip" id="chipS1">
-            <span class="dot"></span> String 1: 1/2 (Octave)
+            <span class="dot"></span> S1: 1/2 Octave
           </span>
           <span class="chip" id="chipS2">
-            <span class="dot"></span> String 2: 2/3 (Fifth)
+            <span class="dot"></span> S2: 2/3 Fifth
           </span>
           <span class="chip" id="chipS3">
-            <span class="dot"></span> String 3: 3/4 (Fourth)
+            <span class="dot"></span> S3: 3/4 Fourth
+          </span>
+          <span class="chip" id="chipS4">
+            <span class="dot"></span> S4: 4/5 Major 3rd
           </span>
           <span class="chip" id="chipNoErr">
             <span class="dot"></span> 0 Errors Bonus
@@ -65,7 +68,7 @@
       </div>
 
       <div class="canvas-wrap">
-        <canvas id="monochordCanvas" width="1100" height="470" aria-label="Interactive three-string monochord"></canvas>
+        <canvas id="monochordCanvas" width="1100" height="530" aria-label="Interactive four-string monochord"></canvas>
       </div>
 
       <section class="controls">
@@ -86,8 +89,8 @@
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-icon" id="modalIcon">🏆</div>
-      <h2 id="modalTitle">Flawless Victory!</h2>
-      <p class="modal-sub" id="modalSub">All 3 divisions completed.</p>
+      <h2 id="modalTitle">Level Complete!</h2>
+      <p class="modal-sub" id="modalSub">All 4 string divisions completed before time expired.</p>
       <div class="discovery-card" id="modalStats">
         <div class="fact">
           <span class="fact-label">FINAL SCORE</span>

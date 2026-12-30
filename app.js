@@ -24,6 +24,7 @@
   const chipS1 = document.getElementById("chipS1");
   const chipS2 = document.getElementById("chipS2");
   const chipS3 = document.getElementById("chipS3");
+  const chipS4 = document.getElementById("chipS4");
   const chipNoErr = document.getElementById("chipNoErr");
 
   const resultModal = document.getElementById("resultModal");
@@ -49,9 +50,9 @@
   const MAX_RATIO = 0.85;
   const TOLERANCE = 0.025; // +/- 2.5%
   const PERFECT_TOL = 0.009; // +/- 0.9% for bonus points
-  const PUZZLE_DURATION = 60;
+  const PUZZLE_DURATION = 75;
 
-  // Three vibrating strings with distinct target ratios
+  // Four vibrating strings with distinct target ratios
   const strings = [
     {
       id: 0,
@@ -61,9 +62,9 @@
       targetRatio: 0.5,
       targetLabel: "1/2",
       targetName: "Octave (A4)",
-      y: 120,
-      startRatio: 0.25,
-      ratio: 0.25,
+      y: 112,
+      startRatio: 0.24,
+      ratio: 0.24,
       locked: false,
       lastState: null,
       flashTimer: 0,
@@ -78,7 +79,7 @@
       targetRatio: 2 / 3,
       targetLabel: "2/3",
       targetName: "Fifth (A3)",
-      y: 235,
+      y: 214,
       startRatio: 0.34,
       ratio: 0.34,
       locked: false,
@@ -95,7 +96,7 @@
       targetRatio: 3 / 4,
       targetLabel: "3/4",
       targetName: "Fourth (C4)",
-      y: 350,
+      y: 316,
       startRatio: 0.42,
       ratio: 0.42,
       locked: false,
@@ -103,6 +104,23 @@
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
       accent: "#d69df5",
+    },
+    {
+      id: 3,
+      name: "String 4",
+      noteOpen: "C4",
+      baseFreq: 261.63,
+      targetRatio: 4 / 5,
+      targetLabel: "4/5",
+      targetName: "Major 3rd (E4)",
+      y: 418,
+      startRatio: 0.48,
+      ratio: 0.48,
+      locked: false,
+      lastState: null,
+      flashTimer: 0,
+      vib: { amp: 0, phase: 0, freq: 1 },
+      accent: "#f59d9d",
     },
   ];
 
@@ -253,6 +271,7 @@
     chipS1.classList.toggle("done", strings[0].locked);
     chipS2.classList.toggle("done", strings[1].locked);
     chipS3.classList.toggle("done", strings[2].locked);
+    chipS4.classList.toggle("done", strings[3].locked);
     chipNoErr.classList.toggle("done", errors === 0 && strings.every((st) => st.locked));
   }
 
@@ -291,15 +310,15 @@
 
     if (won) {
       const flawless = errors === 0;
-      modalIcon.textContent = flawless ? "🏆" : "🎵";
-      modalTitle.textContent = flawless ? "Flawless Victory!" : "Puzzle Complete!";
+      modalIcon.textContent = flawless ? "🏆" : "🎉";
+      modalTitle.textContent = "Level Complete!";
       modalTitle.style.color = "#5cd68d";
       modalSub.textContent = flawless
-        ? "All 3 divisions locked with ZERO positioning errors!"
-        : `All 3 divisions locked with ${errors} error${errors > 1 ? "s" : ""}.`;
+        ? "All 4 string divisions completed with ZERO errors!"
+        : `All 4 string divisions completed with ${errors} error${errors > 1 ? "s" : ""}.`;
       modalDesc.textContent = flawless
-        ? "You earned the +100 Flawless Bonus plus time and precision bonuses!"
-        : "Replay and lock all 3 strings with 0 errors to earn the +100 Flawless Bonus.";
+        ? "Flawless! You earned the +100 Flawless Bonus plus time and precision bonuses."
+        : "Replay and lock all 4 strings with 0 errors to earn the +100 Flawless Bonus.";
     } else {
       modalIcon.textContent = "⏰";
       modalTitle.textContent = "Time's Up!";
@@ -544,9 +563,9 @@
     ctx.fillRect(0, 0, W, H);
 
     const boxX = 72;
-    const boxY = 50;
+    const boxY = 42;
     const boxW = W - 144;
-    const boxH = 370;
+    const boxH = 446;
 
     ctx.fillStyle = "rgba(0,0,0,0.48)";
     roundRect(boxX + 4, boxY + 12, boxW, boxH, 16);
@@ -567,9 +586,9 @@
 
     // Shared end bridges
     ctx.fillStyle = "#d9c2a3";
-    roundRect(NUT_X - 8, 70, 16, 330, 4);
+    roundRect(NUT_X - 8, 60, 16, 408, 4);
     ctx.fill();
-    roundRect(TAIL_X - 8, 70, 16, 330, 4);
+    roundRect(TAIL_X - 8, 60, 16, 408, 4);
     ctx.fill();
   }
 
