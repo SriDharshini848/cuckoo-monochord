@@ -146,6 +146,23 @@
   const floatingTexts = [];
   let audioCtx = null;
 
+  // Unsynchronized cuckoo weight moving obstacle
+  const cuckooWeight = {
+    x: 160,
+    dir: 1,
+    speed: 145,
+    bobPhase: 0,
+    width: 44,
+    height: 58,
+    minX: 70,
+    maxX: W - 70,
+  };
+
+  function isNodeBlocked(n) {
+    const bx = getBridgeX(n);
+    return Math.abs(cuckooWeight.x - bx) < cuckooWeight.width * 0.72;
+  }
+
   function ensureAudio() {
     if (!audioCtx) {
       const AC = window.AudioContext || window.webkitAudioContext;
@@ -315,6 +332,20 @@
     }
 
     const n = nodes[activeIndex];
+    if (isNodeBlocked(n)) {
+      combo = 0;
+      n.lastState = "incorrect";
+      n.flashTimer = 0.8;
+      playErrorBuzz();
+      spawnFloat(getBridgeX(n), n.stringY - 32, "BLOCKED!", "#ff9c8f");
+      setFeedback(
+        "incorrect",
+        "🚧",
+        `<strong>Route blocked!</strong> The unsynchronized cuckoo weight is over <strong>${n.name}</strong>. Wait for it to clear before locking!`
+      );
+      updateUI();
+      return;
+    }
     if (isOnTarget(n)) {
       n.locked = true;
       n.lastState = "correct";
@@ -721,6 +752,17 @@
       if (delta !== 0) setNodeRatio(activeIndex, nodes[activeIndex].ratio + delta);
     }
 
+    // Update unsynchronized cuckoo weight obstacle
+    cuckooWeight.x += cuckooWeight.dir * cuckooWeight.speed * dt;
+    if (cuckooWeight.x > cuckooWeight.maxX) {
+      cuckooWeight.x = cuckooWeight.maxX;
+      cuckooWeight.dir = -1;
+    } else if (cuckooWeight.x < cuckooWeight.minX) {
+      cuckooWeight.x = cuckooWeight.minX;
+      cuckooWeight.dir = 1;
+    }
+    cuckooWeight.bobPhase += dt * 3.1;
+
     nodes.forEach((n, idx) => {
       // Update pendulum swing & gentle bridge drift when unlocked
       if (!n.locked) {
@@ -758,6 +800,58 @@
     drawLink(nodes[0], nodes[1]);
     drawLink(nodes[1], nodes[2]);
     nodes.forEach((n, idx) => drawNode(n, idx));
+
+    // Draw unsynchronized cuckoo weight obstacle on top
+    const wy = 192 + Math.sin(cuckooWeight.bobPhase) * 34;
+    const wx = cuckooWeight.x;
+    const wHalf = cuckooWeight.width / 2;
+    const hHalf = cuckooWeight.height / 2;
+
+    // Chain from ceiling
+    ctx.save();
+    ctx.strokeStyle = "#9c8f80";
+    ctx.lineWidth = 3;
+    ctx.setLineDash([6, 4]);
+    ctx.beginPath();
+    ctx.moveTo(wx, 0);
+    ctx.lineTo(wx, wy - hHalf);
+    ctx.stroke();
+    ctx.restore();
+
+    // Caution halo
+    ctx.fillStyle = "rgba(224, 108, 92, 0.16)";
+    ctx.beginPath();
+    ctx.arc(wx, wy, 40, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Pinecone / cast-iron cuckoo weight body
+    const wg = ctx.createLinearGradient(wx - wHalf, wy, wx + wHalf, wy);
+    wg.addColorStop(0, "#4a201b");
+    wg.addColorStop(0.5, "#e06c5c");
+    wg.addColorStop(1, "#3b1713");
+    ctx.fillStyle = wg;
+    roundRect(wx - wHalf, wy - hHalf, cuckooWeight.width, cuckooWeight.height, 14);
+    ctx.fill();
+    ctx.strokeStyle = "#ffd0c9";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Label
+    ctx.font = "800 9px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillStyle = "#ffffff";
+    ctx.fillText("CUCKOO", wx, wy - 2);
+    ctx.fillText("WEIGHT", wx, wy + 10);
+
+    // Blocked badge when overlapping any unlocked node bridge
+    if (nodes.some((n) => !n.locked && isNodeBlocked(n))) {
+      ctx.fillStyle = "#e06c5c";
+      roundRect(wx - 34, wy - hHalf - 22, 68, 17, 8);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.font = "800 9px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText("BLOCKED", wx, wy - hHalf - 10);
+    }
 
     ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
