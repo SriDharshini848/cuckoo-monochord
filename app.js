@@ -3,12 +3,10 @@
   const ctx = canvas.getContext("2d");
 
   // UI elements
-  const timerBox = document.getElementById("timerBox");
-  const timerText = document.getElementById("timerText");
+  const scoreText = document.getElementById("scoreText");
+  const comboText = document.getElementById("comboText");
   const activeNodeText = document.getElementById("activeNodeText");
-  const seqText = document.getElementById("seqText");
   const ratioText = document.getElementById("ratioText");
-  const freqText = document.getElementById("freqText");
   const muteBtn = document.getElementById("muteBtn");
 
   const objectiveTitle = document.getElementById("objectiveTitle");
@@ -16,10 +14,10 @@
   const fbIcon = document.getElementById("fbIcon");
   const fbText = document.getElementById("fbText");
 
-  const chipSwitch = document.getElementById("chipSwitch");
-  const chipMove = document.getElementById("chipMove");
   const chipN1 = document.getElementById("chipN1");
   const chipN2 = document.getElementById("chipN2");
+  const chipN3 = document.getElementById("chipN3");
+  const chipSwitch = document.getElementById("chipSwitch");
 
   const lockBtn = document.getElementById("lockBtn");
   const pluckBtn = document.getElementById("pluckBtn");
@@ -27,37 +25,37 @@
   const restartBtn = document.getElementById("restartBtn");
 
   const resultModal = document.getElementById("resultModal");
-  const modalTitle = document.getElementById("modalTitle");
+  const modalScore = document.getElementById("modalScore");
+  const modalCombo = document.getElementById("modalCombo");
   const replayBtn = document.getElementById("replayBtn");
   const continueBtn = document.getElementById("continueBtn");
 
-  // Canvas layout
+  // Canvas dimensions
   const W = canvas.width;
   const H = canvas.height;
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
-  const TOLERANCE = 0.025;
-  const PUZZLE_DURATION = 30; // tight 30-second countdown challenge
+  const TOLERANCE = 0.03;
 
-  // Two connected monochord nodes side-by-side with distinct ratio targets
+  // Three connected monochord nodes with visibly different string lengths
   const nodes = [
     {
       id: 0,
       name: "Node 1",
+      lengthLabel: "Short",
       noteOpen: "A3",
       baseFreq: 220,
-      targetRatio: 3 / 4,
-      targetLabel: "3/4",
-      targetName: "Fourth (D4)",
-      boxX: 48,
+      targetRatio: 0.5,
+      targetLabel: "1/2",
+      boxX: 28,
       boxY: 78,
-      boxW: 462,
-      boxH: 248,
-      nutX: 88,
-      tailX: 470,
-      stringY: 196,
-      startRatio: 0.28,
-      ratio: 0.28,
+      boxW: 280,
+      boxH: 230,
+      nutX: 58,
+      tailX: 278,
+      stringY: 192,
+      startRatio: 0.26,
+      ratio: 0.26,
       locked: false,
       lastState: null,
       flashTimer: 0,
@@ -67,18 +65,18 @@
     {
       id: 1,
       name: "Node 2",
+      lengthLabel: "Medium",
       noteOpen: "D3",
       baseFreq: 146.83,
-      targetRatio: 4 / 5,
-      targetLabel: "4/5",
-      targetName: "Major 3rd (F#3)",
-      boxX: 590,
+      targetRatio: 2 / 3,
+      targetLabel: "2/3",
+      boxX: 356,
       boxY: 78,
-      boxW: 462,
-      boxH: 248,
-      nutX: 630,
-      tailX: 1012,
-      stringY: 196,
+      boxW: 325,
+      boxH: 230,
+      nutX: 386,
+      tailX: 651,
+      stringY: 192,
       startRatio: 0.32,
       ratio: 0.32,
       locked: false,
@@ -86,6 +84,29 @@
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
       accent: "#7bc8f6",
+    },
+    {
+      id: 2,
+      name: "Node 3",
+      lengthLabel: "Long",
+      noteOpen: "G2",
+      baseFreq: 98,
+      targetRatio: 3 / 4,
+      targetLabel: "3/4",
+      boxX: 729,
+      boxY: 78,
+      boxW: 365,
+      boxH: 230,
+      nutX: 759,
+      tailX: 1064,
+      stringY: 192,
+      startRatio: 0.38,
+      ratio: 0.38,
+      locked: false,
+      lastState: null,
+      flashTimer: 0,
+      vib: { amp: 0, phase: 0, freq: 1 },
+      accent: "#d69df5",
     },
   ];
 
@@ -95,23 +116,15 @@
   let hoverIndex = -1;
   let muted = false;
   let completed = false;
-  let timedOut = false;
   let freePlay = false;
-  let timeLeft = PUZZLE_DURATION;
-  let timerStarted = false;
+  let switched = false;
+  let score = 0;
+  let combo = 0;
+  let maxCombo = 0;
   let pulsePhase = 0;
 
-  function formatTime(sec) {
-    const t = Math.max(0, Math.ceil(sec));
-    return `0:${String(t).padStart(2, "0")}`;
-  }
-
-  const progress = {
-    switched: false,
-    moved: false,
-  };
-
   const keys = new Set();
+  const floatingTexts = [];
   let audioCtx = null;
 
   function ensureAudio() {
@@ -192,6 +205,14 @@
     return Math.abs(n.ratio - n.targetRatio) <= TOLERANCE;
   }
 
+  function getNextUnlockedIndex() {
+    return nodes.findIndex((n) => !n.locked);
+  }
+
+  function spawnFloat(x, y, text, color) {
+    floatingTexts.push({ x, y, text, color, alpha: 1, vy: -38 });
+  }
+
   function setFeedback(type, icon, htmlText) {
     feedbackBanner.className = `feedback-banner ${type}`;
     fbIcon.textContent = icon;
@@ -205,41 +226,32 @@
 
   function updateUI() {
     const n = nodes[activeIndex];
-    const doneCount = nodes.filter((x) => x.locked).length;
+    scoreText.textContent = score;
+    comboText.textContent = `x${combo}`;
+    comboText.style.color = combo >= 2 ? "#ffd085" : combo === 1 ? "#5cd68d" : "#b5a392";
     activeNodeText.textContent = n.name;
     activeNodeText.style.color = n.accent;
-    seqText.textContent = doneCount === 2 ? "Done ✓" : `Step ${doneCount + 1} / 2`;
     ratioText.textContent = n.ratio.toFixed(2);
-    const f = Math.round(getFreq(n));
-    freqText.textContent = isOnTarget(n) ? `${f} Hz ✓` : `${f} Hz`;
-    freqText.style.color = isOnTarget(n) ? "#5cd68d" : n.accent;
 
-    chipSwitch.classList.toggle("done", progress.switched);
-    chipMove.classList.toggle("done", progress.moved);
     chipN1.classList.toggle("done", nodes[0].locked);
     chipN2.classList.toggle("done", nodes[1].locked);
+    chipN3.classList.toggle("done", nodes[2].locked);
+    chipSwitch.classList.toggle("done", switched);
 
-    timerText.textContent = formatTime(timeLeft);
-    timerBox.classList.toggle("warning", !completed && !timedOut && !freePlay && timeLeft <= 15 && timeLeft > 8);
-    timerBox.classList.toggle("danger", !completed && !timedOut && !freePlay && timeLeft <= 8);
-
-    if (nodes[0].locked && !nodes[1].locked) {
-      objectiveTitle.innerHTML =
-        `<strong>Step 2 of 2:</strong> Switch to <strong>Node 2</strong> (press <strong>Tab</strong> or click it) and lock at <strong>4/5 (Major 3rd)</strong>!`;
-    } else if (nodes.every((x) => x.locked)) {
-      objectiveTitle.innerHTML =
-        `<strong>Sequence Complete!</strong> Both connected nodes are synchronized.`;
+    const nextIdx = getNextUnlockedIndex();
+    if (nextIdx === -1) {
+      objectiveTitle.innerHTML = `<strong>Complete!</strong> All 3 connected nodes synchronized.`;
     } else {
-      objectiveTitle.innerHTML =
-        `<strong>Step 1 of 2:</strong> Lock <strong>Node 1 at 3/4 (Fourth)</strong>, then switch to <strong>Node 2</strong> to lock <strong>4/5 (Major 3rd)</strong> before <strong>0:30</strong> ends!`;
+      const target = nodes[nextIdx];
+      objectiveTitle.innerHTML = `<strong>Order (${nextIdx + 1}/3):</strong> Align and lock <strong>${target.name} (${target.lengthLabel}, ${target.targetLabel})</strong> to extend your combo!`;
     }
   }
 
   function switchNode(targetIdx) {
-    const next = typeof targetIdx === "number" ? targetIdx : activeIndex === 0 ? 1 : 0;
+    const next = typeof targetIdx === "number" ? targetIdx : (activeIndex + 1) % nodes.length;
     if (next !== activeIndex) {
       activeIndex = next;
-      progress.switched = true;
+      switched = true;
       updateUI();
     }
   }
@@ -247,12 +259,10 @@
   function setNodeRatio(idx, next) {
     const n = nodes[idx];
     if (n.locked && !freePlay) return;
-    if (!timerStarted && !completed && !timedOut && !freePlay) timerStarted = true;
     const clamped = Math.max(MIN_RATIO, Math.min(MAX_RATIO, next));
     if (Math.abs(clamped - n.ratio) > 0.0005) {
       n.ratio = clamped;
       n.lastState = null;
-      progress.moved = true;
       updateUI();
     }
   }
@@ -260,7 +270,7 @@
   function pluckNode(idx) {
     const n = nodes[idx];
     const f = getFreq(n);
-    n.vib.amp = 16;
+    n.vib.amp = 15;
     n.vib.phase = 0;
     n.vib.freq = Math.max(0.22, f / 900);
     playTone(f);
@@ -268,75 +278,84 @@
 
   function lockActiveNode() {
     if (completed && !freePlay) return;
-    const n = nodes[activeIndex];
+    const expectedIdx = getNextUnlockedIndex();
+    if (expectedIdx === -1) return;
 
-    // Enforce sequence: Node 1 must be locked before Node 2
-    if (activeIndex === 1 && !nodes[0].locked && !freePlay) {
+    if (activeIndex !== expectedIdx && !freePlay) {
       playErrorBuzz();
       setFeedback(
         "incorrect",
         "↩️",
-        `<strong>Complete the sequence in order!</strong> Finish and lock <strong>Node 1 (1/2)</strong> first before locking <strong>Node 2</strong>.`
+        `<strong>Wrong order!</strong> Lock <strong>${nodes[expectedIdx].name} (${nodes[expectedIdx].targetLabel})</strong> before ${nodes[activeIndex].name}.`
       );
       return;
     }
 
-    if (n.locked) {
-      if (!nodes[1].locked) switchNode(1);
-      return;
-    }
-
+    const n = nodes[activeIndex];
     if (isOnTarget(n)) {
       n.locked = true;
       n.lastState = "correct";
       n.flashTimer = 1.0;
+
+      combo += 1;
+      if (combo > maxCombo) maxCombo = combo;
+      const pts = 100 * combo;
+      score += pts;
+
+      spawnFloat(
+        getBridgeX(n),
+        n.stringY - 34,
+        combo > 1 ? `+${pts} COMBO x${combo}!` : `+${pts}`,
+        combo > 1 ? "#ffd085" : "#5cd68d"
+      );
       playTone(getFreq(n), 1.6);
 
-      if (activeIndex === 0 && !nodes[1].locked) {
+      const nextIdx = getNextUnlockedIndex();
+      if (nextIdx === -1) {
+        setFeedback("correct", "🏆", `<strong>Chain Complete!</strong> Final Score: <strong>${score}</strong> • Max Combo: <strong>x${maxCombo}</strong>.`);
+        modalScore.textContent = score;
+        modalCombo.textContent = `x${maxCombo}`;
+        completed = true;
+        updateUI();
+        setTimeout(() => resultModal.classList.remove("hidden"), 650);
+      } else {
         setFeedback(
           "correct",
-          "✅",
-          `<strong>Node 1 locked (1/2 Octave)!</strong> Now press <strong>Tab</strong> (or click <strong>Node 2</strong>) to switch nodes and align <strong>2/3</strong>.`
+          "🔥",
+          `<strong>${n.name} locked!</strong> (+${pts} pts, Combo x${combo}). Switch to <strong>${nodes[nextIdx].name} (${nodes[nextIdx].targetLabel})</strong> next!`
         );
-      } else if (nodes.every((x) => x.locked)) {
-        setFeedback(
-          "correct",
-          "🔗",
-          `<strong>Both nodes synchronized!</strong> Sequence complete: Node 1 (1/2) ⟷ Node 2 (2/3).`
-        );
-        if (!completed) {
-          completed = true;
-          setTimeout(() => resultModal.classList.remove("hidden"), 650);
-        }
+        activeIndex = nextIdx;
+        switched = true;
+        updateUI();
       }
-      updateUI();
     } else {
+      combo = 0;
       n.lastState = "incorrect";
       n.flashTimer = 1.0;
       playErrorBuzz();
       const diff = n.targetRatio - n.ratio;
       const dir = diff > 0 ? "right →" : "← left";
       const pct = Math.abs(Math.round(diff * 100));
+      spawnFloat(getBridgeX(n), n.stringY - 32, "COMBO RESET", "#ff9c8f");
       setFeedback(
         "incorrect",
         "❌",
-        `<strong>Incorrect position on ${n.name}!</strong> Move the bridge <strong>${pct}% ${dir}</strong> to reach <strong>${n.targetLabel}</strong>.`
+        `<strong>Incorrect! Combo reset to x0.</strong> Move <strong>${n.name}</strong> bridge <strong>${pct}% ${dir}</strong> to hit <strong>${n.targetLabel}</strong>.`
       );
+      updateUI();
     }
   }
 
   function resetGame() {
     resultModal.classList.add("hidden");
     completed = false;
-    timedOut = false;
     freePlay = false;
-    timeLeft = PUZZLE_DURATION;
-    timerStarted = false;
+    switched = false;
     activeIndex = 0;
-    modalTitle.textContent = "Nodes Synchronized!";
-    modalTitle.style.color = "#5cd68d";
-    progress.switched = false;
-    progress.moved = false;
+    score = 0;
+    combo = 0;
+    maxCombo = 0;
+    floatingTexts.length = 0;
     nodes.forEach((n) => {
       n.ratio = n.startRatio;
       n.locked = false;
@@ -345,8 +364,8 @@
     });
     setFeedback(
       "neutral",
-      "🔗",
-      "Two monochord nodes are linked together. Complete <strong>Node 1 (1/2)</strong> first, then press <strong>Tab</strong> or click <strong>Node 2</strong> to continue the sequence!"
+      "🔥",
+      "Three nodes with <strong>different string lengths</strong> are linked in sequence. Start with <strong>Node 1 (1/2)</strong>! Errors reset your combo."
     );
     updateUI();
   }
@@ -363,9 +382,7 @@
   function hitTestBridge(x, y) {
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
-      if (Math.abs(x - getBridgeX(n)) <= 26 && Math.abs(y - (n.stringY + 10)) <= 40) {
-        return i;
-      }
+      if (Math.abs(x - getBridgeX(n)) <= 24 && Math.abs(y - (n.stringY + 10)) <= 38) return i;
     }
     return -1;
   }
@@ -373,9 +390,7 @@
   function hitTestNodeBox(x, y) {
     for (let i = 0; i < nodes.length; i++) {
       const n = nodes[i];
-      if (x >= n.boxX && x <= n.boxX + n.boxW && y >= n.boxY && y <= n.boxY + n.boxH) {
-        return i;
-      }
+      if (x >= n.boxX && x <= n.boxX + n.boxW && y >= n.boxY && y <= n.boxY + n.boxH) return i;
     }
     return -1;
   }
@@ -397,9 +412,7 @@
     if (nHit !== -1) {
       switchNode(nHit);
       const n = nodes[nHit];
-      if (pos.x >= n.nutX && pos.x <= n.tailX && Math.abs(pos.y - n.stringY) <= 32) {
-        pluckNode(nHit);
-      }
+      if (pos.x >= n.nutX && pos.x <= n.tailX && Math.abs(pos.y - n.stringY) <= 30) pluckNode(nHit);
     }
   });
 
@@ -428,29 +441,14 @@
 
   window.addEventListener("keydown", (e) => {
     if (["ArrowLeft", "ArrowRight", "Space", "Tab"].includes(e.code)) e.preventDefault();
-    if (e.code === "Tab" && !e.repeat) {
-      switchNode();
-      return;
-    }
-    if (e.code === "Digit1") {
-      switchNode(0);
-      return;
-    }
-    if (e.code === "Digit2") {
-      switchNode(1);
-      return;
-    }
-    if (e.code === "Space" && !e.repeat) {
-      pluckNode(activeIndex);
-      return;
-    }
-    if (e.code === "Enter" && !e.repeat) {
-      lockActiveNode();
-      return;
-    }
+    if (e.code === "Tab" && !e.repeat) return switchNode();
+    if (e.code === "Digit1") return switchNode(0);
+    if (e.code === "Digit2") return switchNode(1);
+    if (e.code === "Digit3") return switchNode(2);
+    if (e.code === "Space" && !e.repeat) return pluckNode(activeIndex);
+    if (e.code === "Enter" && !e.repeat) return lockActiveNode();
     keys.add(e.code);
   });
-
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
   lockBtn.addEventListener("click", lockActiveNode);
@@ -482,34 +480,33 @@
     ctx.closePath();
   }
 
-  function drawConnectionLink() {
-    const x1 = nodes[0].boxX + nodes[0].boxW;
-    const x2 = nodes[1].boxX;
-    const y = nodes[0].stringY;
-    const synced = nodes[0].locked && nodes[1].locked;
-    const step2 = nodes[0].locked && !nodes[1].locked;
+  function drawLink(a, b) {
+    const x1 = a.boxX + a.boxW;
+    const x2 = b.boxX;
+    const y = a.stringY;
+    const synced = a.locked && b.locked;
+    const ready = a.locked && !b.locked;
 
     ctx.save();
-    ctx.strokeStyle = synced ? "#5cd68d" : step2 ? "#7bc8f6" : "rgba(244, 185, 95, 0.45)";
-    ctx.lineWidth = synced ? 5 : 3;
-    ctx.setLineDash(synced ? [] : [6, 6]);
-    ctx.lineDashOffset = -pulsePhase * 28;
+    ctx.strokeStyle = synced ? "#5cd68d" : ready ? b.accent : "rgba(244, 185, 95, 0.35)";
+    ctx.lineWidth = synced ? 4 : 2.5;
+    ctx.setLineDash(synced ? [] : [5, 5]);
+    ctx.lineDashOffset = -pulsePhase * 26;
     ctx.beginPath();
     ctx.moveTo(x1, y);
     ctx.lineTo(x2, y);
     ctx.stroke();
     ctx.restore();
 
-    // Link arrow badge in the middle
     const midX = (x1 + x2) / 2;
-    ctx.fillStyle = synced ? "#5cd68d" : step2 ? "#7bc8f6" : "#3a3028";
+    ctx.fillStyle = synced ? "#5cd68d" : ready ? b.accent : "#3a3028";
     ctx.beginPath();
-    ctx.arc(midX, y, 16, 0, Math.PI * 2);
+    ctx.arc(midX, y, 13, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = synced || step2 ? "#14100c" : "#e8d9c8";
-    ctx.font = "800 14px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = synced || ready ? "#14100c" : "#e8d9c8";
+    ctx.font = "800 12px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    ctx.fillText(synced ? "✓" : "→", midX, y + 5);
+    ctx.fillText(synced ? "✓" : "→", midX, y + 4);
   }
 
   function drawNode(n, idx) {
@@ -520,84 +517,72 @@
     const tx = n.nutX + n.targetRatio * getLen(n);
     const zoneW = TOLERANCE * 2 * getLen(n);
 
-    // Shadow
     ctx.fillStyle = "rgba(0,0,0,0.45)";
-    roundRect(n.boxX + 3, n.boxY + 10, n.boxW, n.boxH, 16);
+    roundRect(n.boxX + 3, n.boxY + 10, n.boxW, n.boxH, 14);
     ctx.fill();
 
-    // Wooden box
     const wood = ctx.createLinearGradient(0, n.boxY, 0, n.boxY + n.boxH);
     wood.addColorStop(0, "#7c502e");
     wood.addColorStop(0.5, "#57331a");
     wood.addColorStop(1, "#381f0f");
     ctx.fillStyle = wood;
-    roundRect(n.boxX, n.boxY, n.boxW, n.boxH, 14);
+    roundRect(n.boxX, n.boxY, n.boxW, n.boxH, 12);
     ctx.fill();
 
-    // Active / locked border
-    ctx.strokeStyle = n.locked
-      ? "#5cd68d"
-      : isActive
-      ? n.accent
-      : "rgba(255, 214, 153, 0.18)";
+    ctx.strokeStyle = n.locked ? "#5cd68d" : isActive ? n.accent : "rgba(255, 214, 153, 0.18)";
     ctx.lineWidth = isActive || n.locked ? 3 : 1.5;
-    roundRect(n.boxX, n.boxY, n.boxW, n.boxH, 14);
+    roundRect(n.boxX, n.boxY, n.boxW, n.boxH, 12);
     ctx.stroke();
 
-    // Node header badge
-    ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "800 12px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillStyle = n.locked ? "#5cd68d" : n.accent;
-    ctx.fillText(`${n.name.toUpperCase()} (${n.noteOpen})${n.locked ? " ✓" : ""}`, n.boxX + 20, n.boxY + 28);
+    ctx.fillText(`${n.name} • ${n.lengthLabel}${n.locked ? " ✓" : ""}`, n.boxX + 14, n.boxY + 26);
 
     ctx.textAlign = "right";
-    ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
-    ctx.fillStyle = isActive ? "#ffffff" : "rgba(245, 237, 227, 0.5)";
-    ctx.fillText(isActive ? "ACTIVE" : "CLICK / TAB TO SELECT", n.boxX + n.boxW - 20, n.boxY + 28);
+    ctx.font = "600 10px 'Segoe UI', system-ui, sans-serif";
+    ctx.fillStyle = isActive ? "#ffffff" : "rgba(245, 237, 227, 0.45)";
+    ctx.fillText(n.noteOpen, n.boxX + n.boxW - 14, n.boxY + 26);
 
     // Target zone
     ctx.fillStyle = n.locked || aligned ? "rgba(92, 214, 141, 0.24)" : "rgba(244, 185, 95, 0.14)";
-    ctx.fillRect(tx - zoneW / 2, n.stringY - 40, zoneW, 80);
+    ctx.fillRect(tx - zoneW / 2, n.stringY - 36, zoneW, 72);
 
     ctx.save();
     ctx.setLineDash([4, 4]);
     ctx.strokeStyle = n.locked || aligned ? "#5cd68d" : n.accent;
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(tx, n.stringY - 42);
-    ctx.lineTo(tx, n.stringY + 42);
+    ctx.moveTo(tx, n.stringY - 38);
+    ctx.lineTo(tx, n.stringY + 38);
     ctx.stroke();
     ctx.restore();
 
-    // Target pill
-    ctx.font = "700 11px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "700 10px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-    const pillText = n.locked ? `${n.targetLabel} LOCKED` : `TARGET ${n.targetLabel}`;
     ctx.fillStyle = n.locked || aligned ? "#5cd68d" : n.accent;
-    roundRect(tx - 44, n.stringY - 62, 88, 20, 10);
+    roundRect(tx - 34, n.stringY - 56, 68, 18, 9);
     ctx.fill();
     ctx.fillStyle = "#16100a";
-    ctx.fillText(pillText, tx, n.stringY - 48);
+    ctx.fillText(n.locked ? `${n.targetLabel} ✓` : `TARGET ${n.targetLabel}`, tx, n.stringY - 43);
 
     // Fixed end bridges
     ctx.fillStyle = "#d9c2a3";
-    roundRect(n.nutX - 6, n.stringY - 12, 12, 34, 3);
+    roundRect(n.nutX - 5, n.stringY - 12, 10, 32, 3);
     ctx.fill();
-    roundRect(n.tailX - 6, n.stringY - 12, 12, 34, 3);
+    roundRect(n.tailX - 5, n.stringY - 12, 10, 32, 3);
     ctx.fill();
 
-    // Active left segment
+    // Strings
     drawSegment(n.nutX, bx, n.stringY, n.vib, isErr ? "incorrect" : n.locked || aligned ? "correct" : n.accent);
-    // Passive right segment
     drawSegment(bx, n.tailX, n.stringY, { amp: 0, phase: 0 }, "#8b7a68");
 
-    // Ratio text under string
-    ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
+    ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
     ctx.fillStyle = isErr ? "#ff9f92" : n.locked || aligned ? "#5cd68d" : "rgba(245, 237, 227, 0.85)";
-    ctx.fillText(`${Math.round(n.ratio * 100)}% • ${Math.round(getFreq(n))} Hz`, (n.nutX + n.tailX) / 2, n.boxY + n.boxH - 22);
+    ctx.fillText(`${Math.round(n.ratio * 100)}% • ${Math.round(getFreq(n))} Hz`, (n.nutX + n.tailX) / 2, n.boxY + n.boxH - 18);
 
     // Movable bridge
-    const grad = ctx.createLinearGradient(bx - 12, 0, bx + 12, 0);
+    const grad = ctx.createLinearGradient(bx - 11, 0, bx + 11, 0);
     if (isErr) {
       grad.addColorStop(0, "#b84637");
       grad.addColorStop(0.5, "#f07e6e");
@@ -613,10 +598,10 @@
     }
     ctx.fillStyle = grad;
     ctx.beginPath();
-    ctx.moveTo(bx - 13, n.stringY + 26);
-    ctx.lineTo(bx + 13, n.stringY + 26);
-    ctx.lineTo(bx + 6, n.stringY - 3);
-    ctx.lineTo(bx - 6, n.stringY - 3);
+    ctx.moveTo(bx - 11, n.stringY + 24);
+    ctx.lineTo(bx + 11, n.stringY + 24);
+    ctx.lineTo(bx + 5, n.stringY - 3);
+    ctx.lineTo(bx - 5, n.stringY - 3);
     ctx.closePath();
     ctx.fill();
 
@@ -629,9 +614,9 @@
 
   function drawSegment(x1, x2, y0, vib, color) {
     const segLen = x2 - x1;
-    const steps = 44;
+    const steps = 40;
     ctx.strokeStyle = color === "correct" ? "#a8f0c3" : color === "incorrect" ? "#ffb0a6" : color;
-    ctx.lineWidth = vib.amp > 1 ? 3 : 2.3;
+    ctx.lineWidth = vib.amp > 1 ? 3 : 2.2;
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
@@ -649,28 +634,13 @@
     lastTime = now;
     pulsePhase += dt;
 
-    if (timerStarted && !completed && !timedOut && !freePlay) {
-      timeLeft -= dt;
-      if (timeLeft <= 0) {
-        timeLeft = 0;
-        timedOut = true;
-        playErrorBuzz();
-        modalTitle.textContent = "Time's Up!";
-        modalTitle.style.color = "#f07e6e";
-        resultModal.classList.remove("hidden");
-      }
-      updateUI();
-    }
-
-    if ((!completed && !timedOut) || freePlay) {
+    if (!completed || freePlay) {
       const fine = keys.has("ShiftLeft") || keys.has("ShiftRight");
       const speed = fine ? 0.08 : 0.34;
       let delta = 0;
       if (keys.has("ArrowLeft") || keys.has("KeyA")) delta -= speed * dt;
       if (keys.has("ArrowRight") || keys.has("KeyD")) delta += speed * dt;
-      if (delta !== 0) {
-        setNodeRatio(activeIndex, nodes[activeIndex].ratio + delta);
-      }
+      if (delta !== 0) setNodeRatio(activeIndex, nodes[activeIndex].ratio + delta);
     }
 
     nodes.forEach((n) => {
@@ -678,21 +648,35 @@
       if (n.vib.amp > 0.05) {
         n.vib.phase += n.vib.freq * 60 * dt * 2.2;
         n.vib.amp *= Math.pow(0.28, dt);
-      } else {
-        n.vib.amp = 0;
-      }
+      } else n.vib.amp = 0;
     });
 
-    // Clear & draw background
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y += ft.vy * dt;
+      ft.alpha -= 0.9 * dt;
+      if (ft.alpha <= 0) floatingTexts.splice(i, 1);
+    }
+
     const bg = ctx.createLinearGradient(0, 0, 0, H);
     bg.addColorStop(0, "#1c1510");
     bg.addColorStop(1, "#120d0a");
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    drawConnectionLink();
-    drawNode(nodes[0], 0);
-    drawNode(nodes[1], 1);
+    drawLink(nodes[0], nodes[1]);
+    drawLink(nodes[1], nodes[2]);
+    nodes.forEach((n, idx) => drawNode(n, idx));
+
+    ctx.font = "800 13px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
+    floatingTexts.forEach((ft) => {
+      ctx.save();
+      ctx.globalAlpha = ft.alpha;
+      ctx.fillStyle = ft.color;
+      ctx.fillText(ft.text, ft.x, ft.y);
+      ctx.restore();
+    });
 
     requestAnimationFrame(loop);
   }

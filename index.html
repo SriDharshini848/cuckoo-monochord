@@ -3,36 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuckoo Monochord — Connected Nodes</title>
+  <title>Cuckoo Monochord — Three Connected Nodes</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">DUAL NODES</span>
+        <span class="badge">3-NODE COMBO</span>
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
-        <div class="readout timer-box" id="timerBox">
-          <span class="label">TIMER</span>
-          <span class="value" id="timerText">0:30</span>
+        <div class="readout score-box">
+          <span class="label">SCORE</span>
+          <span class="value" id="scoreText">0</span>
+        </div>
+        <div class="readout">
+          <span class="label">COMBO</span>
+          <span class="value" id="comboText">x0</span>
         </div>
         <div class="readout">
           <span class="label">ACTIVE NODE</span>
           <span class="value" id="activeNodeText">Node 1</span>
         </div>
         <div class="readout">
-          <span class="label">SEQUENCE</span>
-          <span class="value" id="seqText">Step 1 / 2</span>
-        </div>
-        <div class="readout">
           <span class="label">RATIO</span>
           <span class="value" id="ratioText">0.28</span>
-        </div>
-        <div class="readout">
-          <span class="label">PITCH</span>
-          <span class="value" id="freqText">786 Hz</span>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
       </div>
@@ -41,31 +37,31 @@
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
         <div class="objective-title" id="objectiveTitle">
-          <strong>Challenge:</strong> Match <strong>Node 1 → 3/4 (Fourth)</strong> and <strong>Node 2 → 4/5 (Major 3rd)</strong> before the <strong>0:30</strong> countdown ends!
+          <strong>Order:</strong> Complete <strong>Node 1 → Node 2 → Node 3</strong> in sequence. Consecutive accurate divisions build <strong>Combo Points</strong>!
         </div>
         <div class="checklist">
-          <span class="chip" id="chipSwitch">
-            <span class="dot"></span> Switch Nodes (Tab / Click)
-          </span>
-          <span class="chip" id="chipMove">
-            <span class="dot"></span> Move Bridge (Drag / ← →)
-          </span>
           <span class="chip" id="chipN1">
-            <span class="dot"></span> 1. Node 1: 3/4
+            <span class="dot"></span> 1. Short (1/2)
           </span>
           <span class="chip" id="chipN2">
-            <span class="dot"></span> 2. Node 2: 4/5
+            <span class="dot"></span> 2. Medium (2/3)
+          </span>
+          <span class="chip" id="chipN3">
+            <span class="dot"></span> 3. Long (3/4)
+          </span>
+          <span class="chip" id="chipSwitch">
+            <span class="dot"></span> Switch (Tab / 1-3)
           </span>
         </div>
       </section>
 
       <div class="feedback-banner neutral" id="feedbackBanner" role="status" aria-live="polite">
-        <span class="fb-icon" id="fbIcon">🔗</span>
-        <span class="fb-text" id="fbText">Two monochord nodes are linked together. Complete <strong>Node 1 (1/2)</strong> first, then press <strong>Tab</strong> or click <strong>Node 2</strong> to continue the sequence!</span>
+        <span class="fb-icon" id="fbIcon">🔥</span>
+        <span class="fb-text" id="fbText">Three nodes with <strong>different string lengths</strong> are linked in sequence. Start with <strong>Node 1 (1/2)</strong>! Errors reset your combo.</span>
       </div>
 
       <div class="canvas-wrap">
-        <canvas id="monochordCanvas" width="1100" height="390" aria-label="Two connected monochord nodes"></canvas>
+        <canvas id="monochordCanvas" width="1120" height="380" aria-label="Three connected monochord nodes"></canvas>
       </div>
 
       <section class="controls">
@@ -74,7 +70,7 @@
         <button id="switchBtn" class="btn secondary">Switch Node <kbd>Tab</kbd></button>
         <button id="restartBtn" class="btn ghost">Restart</button>
         <div class="hints">
-          <span><kbd>1</kbd> / <kbd>2</kbd> or <kbd>Tab</kbd> Switch Node</span>
+          <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Tab</kbd> Switch</span>
           <span><kbd>←</kbd> <kbd>→</kbd> Move Bridge</span>
           <span><kbd>Shift</kbd> Fine Tune</span>
         </div>
@@ -85,25 +81,25 @@
   <!-- Complete Modal -->
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
-      <div class="modal-icon">🔗</div>
-      <h2 id="modalTitle">Nodes Synchronized!</h2>
-      <p class="modal-sub">You completed both connected monochord divisions in sequence.</p>
+      <div class="modal-icon" id="modalIcon">🏆</div>
+      <h2 id="modalTitle">Chain Complete!</h2>
+      <p class="modal-sub" id="modalSub">All 3 connected nodes locked in sequence.</p>
       <div class="discovery-card">
         <div class="fact">
-          <span class="fact-label">NODE 1 (3/4)</span>
-          <span class="fact-val">293 Hz (D4)</span>
+          <span class="fact-label">FINAL SCORE</span>
+          <span class="fact-val" id="modalScore">0</span>
         </div>
-        <div class="fact-arrow">⟷</div>
+        <div class="fact-arrow">•</div>
         <div class="fact">
-          <span class="fact-label">NODE 2 (4/5)</span>
-          <span class="fact-val">184 Hz (F#3)</span>
+          <span class="fact-label">MAX COMBO</span>
+          <span class="fact-val" id="modalCombo">x0</span>
         </div>
       </div>
-      <p class="modal-desc">
-        Great job switching between the two connected nodes and positioning each movable bridge accurately.
+      <p class="modal-desc" id="modalDesc">
+        You synchronized short, medium, and long monochord strings in order.
       </p>
       <div class="modal-actions">
-        <button id="replayBtn" class="btn primary">Replay Sequence</button>
+        <button id="replayBtn" class="btn primary">Play Again</button>
         <button id="continueBtn" class="btn ghost">Keep Exploring</button>
       </div>
     </div>
