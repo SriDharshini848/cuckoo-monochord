@@ -3,28 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuckoo Monochord — Phase 1: String Division</title>
+  <title>Cuckoo Monochord — Two-String Ratio Puzzle</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">PHASE 1</span>
+        <span class="badge">PHASE 2</span>
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
-        <div class="readout">
-          <span class="label">BRIDGE</span>
-          <span class="value" id="ratioText">0.35</span>
+        <div class="readout timer-box" id="timerBox">
+          <span class="label">TIMER</span>
+          <span class="value" id="timerText">0:45</span>
         </div>
         <div class="readout">
-          <span class="label">LENGTH (L)</span>
-          <span class="value" id="lengthText">35%</span>
+          <span class="label">ACTIVE</span>
+          <span class="value" id="activeStringText">String 1</span>
+        </div>
+        <div class="readout">
+          <span class="label">RATIO</span>
+          <span class="value" id="ratioText">0.30</span>
         </div>
         <div class="readout">
           <span class="label">PITCH</span>
-          <span class="value" id="freqText">629 Hz</span>
+          <span class="value" id="freqText">733 Hz</span>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
       </div>
@@ -33,73 +37,70 @@
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
         <div class="objective-title" id="objectiveTitle">
-          <strong>Challenge 1 of 2:</strong> Move the bridge to Marked Position <strong>A (1/2 — Octave)</strong>, then click <strong>Check Ratio</strong> or pluck.
+          <strong>Goal:</strong> Position the movable bridge on <strong>both strings</strong> to match their target ratios before the timer runs out.
         </div>
         <div class="checklist">
+          <span class="chip" id="chipS1">
+            <span class="dot"></span> String 1: 1/2 (Octave)
+          </span>
+          <span class="chip" id="chipS2">
+            <span class="dot"></span> String 2: 2/3 (Fifth)
+          </span>
           <span class="chip" id="chipMouse">
-            <span class="dot"></span> Drag with Mouse
+            <span class="dot"></span> Mouse Drag
           </span>
           <span class="chip" id="chipKeys">
-            <span class="dot"></span> Move with ← / →
-          </span>
-          <span class="chip" id="chipPluck">
-            <span class="dot"></span> Pluck (Click / Space)
-          </span>
-          <span class="chip" id="chipMarkA">
-            <span class="dot"></span> A: 1/2 Octave
-          </span>
-          <span class="chip" id="chipMarkB">
-            <span class="dot"></span> B: 2/3 Fifth
+            <span class="dot"></span> Keyboard ← / →
           </span>
         </div>
       </section>
 
       <div class="feedback-banner neutral" id="feedbackBanner" role="status" aria-live="polite">
-        <span class="fb-icon" id="fbIcon">🎯</span>
-        <span class="fb-text" id="fbText">Two marked positions are shown on the string: <strong>A (1/2)</strong> and <strong>B (2/3)</strong>. Move the bridge to <strong>A (1/2)</strong> first.</span>
+        <span class="fb-icon" id="fbIcon">⏱️</span>
+        <span class="fb-text" id="fbText">Timer starts on your first move. Set <strong>String 1 → 1/2</strong> and <strong>String 2 → 2/3</strong>, then click <strong>Check Both Strings</strong> or press <strong>Enter</strong>.</span>
       </div>
 
       <div class="canvas-wrap">
-        <canvas id="monochordCanvas" width="1100" height="380" aria-label="Interactive monochord"></canvas>
+        <canvas id="monochordCanvas" width="1100" height="420" aria-label="Interactive two-string monochord"></canvas>
       </div>
 
       <section class="controls">
-        <button id="checkRatioBtn" class="btn check">Check Ratio <kbd>Enter</kbd></button>
-        <button id="pluckLeftBtn" class="btn primary">Pluck Left String <kbd>Space</kbd></button>
-        <button id="pluckRightBtn" class="btn secondary">Pluck Right String <kbd>R</kbd></button>
-        <button id="pluckOpenBtn" class="btn ghost">Reference Open (A3) <kbd>O</kbd></button>
+        <button id="checkBothBtn" class="btn check">Check Both Strings <kbd>Enter</kbd></button>
+        <button id="pluckActiveBtn" class="btn primary">Pluck Active <kbd>Space</kbd></button>
+        <button id="switchStringBtn" class="btn secondary">Switch String <kbd>↑/↓</kbd></button>
+        <button id="restartBtn" class="btn ghost">Restart</button>
         <div class="hints">
-          <span><kbd>←</kbd> <kbd>→</kbd> or <kbd>A</kbd> <kbd>D</kbd> Move Bridge</span>
+          <span><kbd>←</kbd> <kbd>→</kbd> Move Bridge</span>
           <span><kbd>Shift</kbd> Fine Tune</span>
-          <span><kbd>Drag</kbd> Bridge with Mouse</span>
+          <span><kbd>Drag</kbd> Either Bridge</span>
         </div>
       </section>
     </main>
   </div>
 
-  <!-- Phase Complete Modal -->
-  <div class="modal-backdrop hidden" id="completeModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <!-- Result Modal (Win or Time Up) -->
+  <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
-      <div class="modal-icon">🎵</div>
-      <h2 id="modalTitle">Phase Complete!</h2>
-      <p class="modal-sub">You divided the string exactly in half (<strong>1 : 2</strong>).</p>
-      <div class="discovery-card">
+      <div class="modal-icon" id="modalIcon">🎵</div>
+      <h2 id="modalTitle">Puzzle Complete!</h2>
+      <p class="modal-sub" id="modalSub">Both strings are tuned accurately.</p>
+      <div class="discovery-card" id="modalStats">
         <div class="fact">
-          <span class="fact-label">OPEN STRING</span>
+          <span class="fact-label">STRING 1 (1/2)</span>
+          <span class="fact-val">440 Hz (A4)</span>
+        </div>
+        <div class="fact-arrow">+</div>
+        <div class="fact">
+          <span class="fact-label">STRING 2 (2/3)</span>
           <span class="fact-val">220 Hz (A3)</span>
         </div>
-        <div class="fact-arrow">→</div>
-        <div class="fact">
-          <span class="fact-label">HALF STRING (1/2)</span>
-          <span class="fact-val">440 Hz (A4 — Octave)</span>
-        </div>
       </div>
-      <p class="modal-desc">
-        Shortening a vibrating string to <strong>half its length</strong> doubles its frequency, producing a pitch one full <strong>octave</strong> higher.
+      <p class="modal-desc" id="modalDesc">
+        You matched both ratios before the countdown reached zero!
       </p>
       <div class="modal-actions">
         <button id="continueBtn" class="btn primary">Keep Exploring</button>
-        <button id="replayBtn" class="btn ghost">Replay Phase</button>
+        <button id="replayBtn" class="btn ghost">Play Again</button>
       </div>
     </div>
   </div>

@@ -91,6 +91,26 @@ body {
   min-width: 92px;
 }
 
+.readout.timer-box.warning {
+  border-color: rgba(244, 185, 95, 0.7);
+  background: rgba(244, 185, 95, 0.14);
+}
+
+.readout.timer-box.danger {
+  border-color: rgba(224, 108, 92, 0.85);
+  background: rgba(224, 108, 92, 0.2);
+  animation: pulseBorder 0.7s infinite alternate;
+}
+
+.readout.timer-box.danger .value {
+  color: #ff9c8f;
+}
+
+@keyframes pulseBorder {
+  from { box-shadow: 0 0 0 rgba(224, 108, 92, 0); }
+  to { box-shadow: 0 0 14px rgba(224, 108, 92, 0.45); }
+}
+
 .readout .label {
   font-size: 10px;
   font-weight: 700;
