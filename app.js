@@ -7,14 +7,21 @@
   const lengthText = document.getElementById("lengthText");
   const freqText = document.getElementById("freqText");
   const muteBtn = document.getElementById("muteBtn");
+  const checkRatioBtn = document.getElementById("checkRatioBtn");
   const pluckLeftBtn = document.getElementById("pluckLeftBtn");
   const pluckRightBtn = document.getElementById("pluckRightBtn");
   const pluckOpenBtn = document.getElementById("pluckOpenBtn");
 
+  const objectiveTitle = document.getElementById("objectiveTitle");
+  const feedbackBanner = document.getElementById("feedbackBanner");
+  const fbIcon = document.getElementById("fbIcon");
+  const fbText = document.getElementById("fbText");
+
   const chipMouse = document.getElementById("chipMouse");
   const chipKeys = document.getElementById("chipKeys");
   const chipPluck = document.getElementById("chipPluck");
-  const chipDivide = document.getElementById("chipDivide");
+  const chipMarkA = document.getElementById("chipMarkA");
+  const chipMarkB = document.getElementById("chipMarkB");
 
   const completeModal = document.getElementById("completeModal");
   const continueBtn = document.getElementById("continueBtn");
@@ -32,33 +39,54 @@
   const BASE_FREQ = 220; // A3 open string
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
-  const TARGET_RATIO = 0.5;
-  const TOLERANCE = 0.02; // +/- 2%
+  const TOLERANCE = 0.025; // +/- 2.5%
+
+  // Two marked positions on the string
+  const MARKERS = [
+    {
+      id: "A",
+      label: "1/2",
+      name: "Octave (A4)",
+      ratio: 0.5,
+      freq: 440,
+      completed: false,
+    },
+    {
+      id: "B",
+      label: "2/3",
+      name: "Perfect Fifth (E4)",
+      ratio: 2 / 3,
+      freq: 330,
+      completed: false,
+    },
+  ];
 
   // State
-  let bridgeRatio = 0.32;
+  let activeMarkerIndex = 0;
+  let bridgeRatio = 0.3;
   let isDragging = false;
   let hoverBridge = false;
   let muted = false;
   let phaseComplete = false;
   let freePlay = false;
+  let lastCheckState = null; // "correct" | "incorrect" | null
+  let feedbackTimer = 0;
 
   const progress = {
     mouse: false,
     keys: false,
     pluck: false,
-    divide: false,
   };
 
   // Vibration state for left and right string segments
   const vibLeft = { amp: 0, phase: 0, freq: 1 };
   const vibRight = { amp: 0, phase: 0, freq: 1 };
-  let ripple = { active: false, x: 0, y: STRING_Y, r: 0, alpha: 0 };
+  let ripple = { active: false, x: 0, y: STRING_Y, r: 0, alpha: 0, color: "244, 185, 95" };
 
   // Keyboard tracking
   const keys = new Set();
 
-  // Audio context (lazy initialized on first user gesture)
+  // Audio context (lazy initialized)
   let audioCtx = null;
   function ensureAudio() {
     if (!audioCtx) {
@@ -86,7 +114,6 @@
     filter.frequency.setValueAtTime(Math.min(freq * 7, 6000), now);
     filter.frequency.exponentialRampToValueAtTime(Math.max(freq * 1.5, 400), now + duration * 0.8);
 
-    // Rich plucked string using fundamental + harmonics
     const osc1 = audioCtx.createOscillator();
     osc1.type = "triangle";
     osc1.frequency.setValueAtTime(freq, now);
@@ -120,6 +147,30 @@
     osc3.stop(now + duration + 0.05);
   }
 
+  function playErrorBuzz() {
+    if (muted) return;
+    ensureAudio();
+    if (!audioCtx) return;
+
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(145, now);
+    osc.frequency.linearRampToValueAtTime(115, now + 0.18);
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(0.12, now + 0.015);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(now);
+    osc.stop(now + 0.24);
+  }
+
+  function getActiveMarker() {
+    return MARKERS[activeMarkerIndex];
+  }
+
   function getBridgeX() {
     return NUT_X + bridgeRatio * STRING_LEN;
   }
@@ -132,23 +183,49 @@
     return BASE_FREQ / (1 - bridgeRatio);
   }
 
-  function isOnTarget() {
-    return Math.abs(bridgeRatio - TARGET_RATIO) <= TOLERANCE;
+  function isOnMarker(marker) {
+    return Math.abs(bridgeRatio - marker.ratio) <= TOLERANCE;
+  }
+
+  function setFeedback(type, icon, htmlText) {
+    feedbackBanner.className = `feedback-banner ${type}`;
+    fbIcon.textContent = icon;
+    fbText.innerHTML = htmlText;
+    // Re-trigger shake animation cleanly on repeated incorrect checks
+    if (type === "incorrect") {
+      feedbackBanner.style.animation = "none";
+      void feedbackBanner.offsetWidth;
+      feedbackBanner.style.animation = "";
+    }
+  }
+
+  function updateObjectiveUI() {
+    if (MARKERS.every((m) => m.completed)) {
+      objectiveTitle.innerHTML =
+        `<strong>All Markers Complete!</strong> Explore freely between <strong>A (1/2)</strong> and <strong>B (2/3)</strong>.`;
+      return;
+    }
+    const m = getActiveMarker();
+    objectiveTitle.innerHTML =
+      `<strong>Challenge ${activeMarkerIndex + 1} of 2:</strong> Move the bridge to Marked Position <strong>${m.id} (${m.label} — ${m.name})</strong>, then click <strong>Check Ratio</strong> or pluck.`;
   }
 
   function updateChecklistUI() {
     chipMouse.classList.toggle("done", progress.mouse);
     chipKeys.classList.toggle("done", progress.keys);
     chipPluck.classList.toggle("done", progress.pluck);
-    chipDivide.classList.toggle("done", progress.divide);
+    chipMarkA.classList.toggle("done", MARKERS[0].completed);
+    chipMarkB.classList.toggle("done", MARKERS[1].completed);
   }
 
   function updateReadouts() {
     const f = Math.round(getLeftFreq());
+    const active = getActiveMarker();
+    const matched = isOnMarker(active);
     ratioText.textContent = bridgeRatio.toFixed(2);
     lengthText.textContent = `${Math.round(bridgeRatio * 100)}%`;
-    freqText.textContent = isOnTarget() ? `${f} Hz (A4)` : `${f} Hz`;
-    freqText.style.color = isOnTarget() ? "#5cd68d" : "#f4b95f";
+    freqText.textContent = matched ? `${f} Hz ✓` : `${f} Hz`;
+    freqText.style.color = matched ? "#5cd68d" : "#f4b95f";
   }
 
   function setBridgeRatio(next, source) {
@@ -157,13 +234,73 @@
       bridgeRatio = clamped;
       if (source === "mouse") progress.mouse = true;
       if (source === "keys") progress.keys = true;
+      lastCheckState = null;
       updateReadouts();
       updateChecklistUI();
     }
   }
 
-  function triggerRipple(x) {
-    ripple = { active: true, x, y: STRING_Y, r: 6, alpha: 0.75 };
+  function triggerRipple(x, color = "244, 185, 95") {
+    ripple = { active: true, x, y: STRING_Y, r: 6, alpha: 0.8, color };
+  }
+
+  function checkCurrentRatio() {
+    const target = getActiveMarker();
+    if (freePlay && MARKERS.every((m) => m.completed)) {
+      const hit = MARKERS.find((m) => isOnMarker(m));
+      if (hit) {
+        setFeedback("correct", "✅", `Aligned with <strong>${hit.id} (${hit.label} — ${hit.name})</strong> at <strong>${Math.round(getLeftFreq())} Hz</strong>.`);
+        triggerRipple(getBridgeX(), "92, 214, 141");
+      } else {
+        setFeedback("neutral", "🎵", `Current ratio: <strong>${bridgeRatio.toFixed(2)}</strong> (${Math.round(getLeftFreq())} Hz). Try aligning with <strong>A (0.50)</strong> or <strong>B (0.67)</strong>.`);
+      }
+      return;
+    }
+
+    if (isOnMarker(target)) {
+      lastCheckState = "correct";
+      feedbackTimer = 1.4;
+      target.completed = true;
+      playStringTone(target.freq, 1.9);
+      triggerRipple(getBridgeX(), "92, 214, 141");
+
+      if (activeMarkerIndex === 0 && !MARKERS[1].completed) {
+        setFeedback(
+          "correct",
+          "✅",
+          `<strong>Correct!</strong> Position <strong>A (${target.label})</strong> gives <strong>${target.freq} Hz (${target.name})</strong>. Now move the bridge to <strong>B (2/3 — Perfect Fifth)</strong>!`
+        );
+        activeMarkerIndex = 1;
+      } else if (MARKERS.every((m) => m.completed)) {
+        setFeedback(
+          "correct",
+          "🎉",
+          `<strong>Correct!</strong> You matched both marked positions: <strong>A (1/2)</strong> and <strong>B (2/3)</strong>!`
+        );
+        if (!phaseComplete) {
+          phaseComplete = true;
+          setTimeout(() => {
+            completeModal.classList.remove("hidden");
+          }, 700);
+        }
+      }
+      updateObjectiveUI();
+      updateChecklistUI();
+      updateReadouts();
+    } else {
+      lastCheckState = "incorrect";
+      feedbackTimer = 1.0;
+      const diff = target.ratio - bridgeRatio;
+      const direction = diff > 0 ? "right →" : "← left";
+      const pctOff = Math.abs(Math.round(diff * 100));
+      playErrorBuzz();
+      triggerRipple(getBridgeX(), "224, 108, 92");
+      setFeedback(
+        "incorrect",
+        "❌",
+        `<strong>Incorrect position!</strong> You are at <strong>${bridgeRatio.toFixed(2)}</strong> (${Math.round(bridgeRatio * 100)}%). Move the bridge <strong>${pctOff}% to the ${direction}</strong> to reach <strong>${target.id} (${target.label} = ${target.ratio.toFixed(2)})</strong>.`
+      );
+    }
   }
 
   function pluckLeft() {
@@ -172,19 +309,12 @@
     vibLeft.phase = 0;
     vibLeft.freq = Math.max(0.22, freq / 900);
     progress.pluck = true;
-    triggerRipple((NUT_X + getBridgeX()) / 2);
     playStringTone(freq);
-
-    if (isOnTarget()) {
-      progress.divide = true;
-      if (!phaseComplete && !freePlay) {
-        phaseComplete = true;
-        setTimeout(() => {
-          completeModal.classList.remove("hidden");
-        }, 650);
-      }
-    }
+    triggerRipple((NUT_X + getBridgeX()) / 2);
     updateChecklistUI();
+    if (!freePlay) {
+      checkCurrentRatio();
+    }
   }
 
   function pluckRight() {
@@ -195,10 +325,6 @@
     progress.pluck = true;
     triggerRipple((getBridgeX() + TAIL_X) / 2);
     playStringTone(freq);
-
-    if (isOnTarget()) {
-      progress.divide = true;
-    }
     updateChecklistUI();
   }
 
@@ -210,11 +336,9 @@
   // Pointer coordinates helper
   function getCanvasPos(e) {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = W / rect.width;
-    const scaleY = H / rect.height;
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: (e.clientX - rect.left) * (W / rect.width),
+      y: (e.clientY - rect.top) * (H / rect.height),
     };
   }
 
@@ -223,7 +347,6 @@
     return Math.abs(x - bx) <= 26 && y >= STRING_Y - 35 && y <= STRING_Y + 95;
   }
 
-  // Mouse / Pointer events
   canvas.addEventListener("pointerdown", (e) => {
     ensureAudio();
     const pos = getCanvasPos(e);
@@ -233,31 +356,22 @@
       canvas.style.cursor = "grabbing";
       return;
     }
-    // Clicking near the string plucks the clicked segment
     if (pos.x >= NUT_X && pos.x <= TAIL_X && Math.abs(pos.y - STRING_Y) <= 45) {
-      if (pos.x < getBridgeX()) {
-        pluckLeft();
-      } else {
-        pluckRight();
-      }
+      if (pos.x < getBridgeX()) pluckLeft();
+      else pluckRight();
     }
   });
 
   canvas.addEventListener("pointermove", (e) => {
     const pos = getCanvasPos(e);
     if (isDragging) {
-      const nextRatio = (pos.x - NUT_X) / STRING_LEN;
-      setBridgeRatio(nextRatio, "mouse");
+      setBridgeRatio((pos.x - NUT_X) / STRING_LEN, "mouse");
       return;
     }
     hoverBridge = hitTestBridge(pos.x, pos.y);
-    if (hoverBridge) {
-      canvas.style.cursor = "grab";
-    } else if (pos.x >= NUT_X && pos.x <= TAIL_X && Math.abs(pos.y - STRING_Y) <= 40) {
-      canvas.style.cursor = "pointer";
-    } else {
-      canvas.style.cursor = "default";
-    }
+    if (hoverBridge) canvas.style.cursor = "grab";
+    else if (pos.x >= NUT_X && pos.x <= TAIL_X && Math.abs(pos.y - STRING_Y) <= 40) canvas.style.cursor = "pointer";
+    else canvas.style.cursor = "default";
   });
 
   function stopDrag(e) {
@@ -270,13 +384,14 @@
   canvas.addEventListener("pointerup", stopDrag);
   canvas.addEventListener("pointercancel", stopDrag);
 
-  // Keyboard controls
   window.addEventListener("keydown", (e) => {
-    if (["ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
-      e.preventDefault();
-    }
+    if (["ArrowLeft", "ArrowRight", "Space"].includes(e.code)) e.preventDefault();
     if (e.code === "Space" && !e.repeat) {
       pluckLeft();
+      return;
+    }
+    if (e.code === "Enter" && !e.repeat) {
+      checkCurrentRatio();
       return;
     }
     if (e.code === "KeyR" && !e.repeat) {
@@ -295,6 +410,7 @@
   });
 
   // Buttons
+  checkRatioBtn.addEventListener("click", checkCurrentRatio);
   pluckLeftBtn.addEventListener("click", pluckLeft);
   pluckRightBtn.addEventListener("click", pluckRight);
   pluckOpenBtn.addEventListener("click", pluckOpen);
@@ -313,11 +429,19 @@
     completeModal.classList.add("hidden");
     phaseComplete = false;
     freePlay = false;
-    bridgeRatio = 0.32;
+    activeMarkerIndex = 0;
+    bridgeRatio = 0.3;
+    lastCheckState = null;
+    MARKERS.forEach((m) => (m.completed = false));
     progress.mouse = false;
     progress.keys = false;
     progress.pluck = false;
-    progress.divide = false;
+    setFeedback(
+      "neutral",
+      "🎯",
+      "Two marked positions are shown on the string: <strong>A (1/2)</strong> and <strong>B (2/3)</strong>. Move the bridge to <strong>A (1/2)</strong> first."
+    );
+    updateObjectiveUI();
     updateReadouts();
     updateChecklistUI();
   });
@@ -330,7 +454,6 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
-    // Subtle studio spotlight
     const spot = ctx.createRadialGradient(W / 2, 120, 40, W / 2, 160, 520);
     spot.addColorStop(0, "rgba(244, 185, 95, 0.09)");
     spot.addColorStop(1, "rgba(244, 185, 95, 0)");
@@ -344,12 +467,10 @@
     const boxW = W - 130;
     const boxH = 128;
 
-    // Shadow
     ctx.fillStyle = "rgba(0, 0, 0, 0.5)";
     roundRect(boxX + 4, boxY + 12, boxW, boxH, 16);
     ctx.fill();
 
-    // Wooden body gradient
     const wood = ctx.createLinearGradient(0, boxY, 0, boxY + boxH);
     wood.addColorStop(0, "#8d5d36");
     wood.addColorStop(0.18, "#6f4423");
@@ -359,7 +480,6 @@
     roundRect(boxX, boxY, boxW, boxH, 14);
     ctx.fill();
 
-    // Subtle wood grain lines
     ctx.save();
     roundRect(boxX, boxY, boxW, boxH, 14);
     ctx.clip();
@@ -374,13 +494,11 @@
     }
     ctx.restore();
 
-    // Top rim highlight
     ctx.strokeStyle = "rgba(255, 214, 153, 0.25)";
     ctx.lineWidth = 2;
     roundRect(boxX, boxY, boxW, boxH, 14);
     ctx.stroke();
 
-    // Sound hole rosette (subtle decorative hole)
     const holeX = W / 2;
     const holeY = boxY + boxH / 2 + 6;
     ctx.fillStyle = "#190f08";
@@ -394,75 +512,108 @@
     ctx.stroke();
   }
 
-  function drawRulerAndTarget() {
+  function drawRulerAndMarkers() {
     const rulerY = 204;
-    const targetX = NUT_X + TARGET_RATIO * STRING_LEN;
-    const onTarget = isOnTarget();
 
-    // Ruler ticks (every 1/8)
-    for (let i = 0; i <= 8; i++) {
-      const t = i / 8;
+    // Ruler ticks (every 1/12 for neat halves & thirds)
+    for (let i = 0; i <= 12; i++) {
+      const t = i / 12;
       const x = NUT_X + t * STRING_LEN;
-      const isMajor = i === 0 || i === 4 || i === 8;
-      ctx.strokeStyle = isMajor ? "rgba(245, 237, 227, 0.7)" : "rgba(245, 237, 227, 0.28)";
+      const isMajor = i === 0 || i === 6 || i === 8 || i === 12;
+      ctx.strokeStyle = isMajor ? "rgba(245, 237, 227, 0.7)" : "rgba(245, 237, 227, 0.22)";
       ctx.lineWidth = isMajor ? 2 : 1;
       ctx.beginPath();
       ctx.moveTo(x, rulerY);
-      ctx.lineTo(x, rulerY + (isMajor ? 14 : 8));
+      ctx.lineTo(x, rulerY + (isMajor ? 14 : 7));
       ctx.stroke();
     }
 
-    // Glowing 1/2 target guide zone
-    const zoneW = TOLERANCE * 2 * STRING_LEN;
-    ctx.fillStyle = onTarget ? "rgba(92, 214, 141, 0.24)" : "rgba(244, 185, 95, 0.14)";
-    ctx.fillRect(targetX - zoneW / 2, 108, zoneW, 88);
+    // Draw both marked positions
+    MARKERS.forEach((m, idx) => {
+      const mx = NUT_X + m.ratio * STRING_LEN;
+      const isTarget = idx === activeMarkerIndex && !m.completed;
+      const zoneW = TOLERANCE * 2 * STRING_LEN;
+      const aligned = isOnMarker(m);
 
-    // Dashed target line
-    ctx.save();
-    ctx.setLineDash([5, 5]);
-    ctx.strokeStyle = onTarget ? "#5cd68d" : "rgba(244, 185, 95, 0.75)";
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(targetX, 102);
-    ctx.lineTo(targetX, 200);
-    ctx.stroke();
-    ctx.restore();
+      // Highlight zone behind string
+      if (m.completed) {
+        ctx.fillStyle = "rgba(92, 214, 141, 0.20)";
+      } else if (isTarget && aligned) {
+        ctx.fillStyle = "rgba(92, 214, 141, 0.26)";
+      } else if (isTarget) {
+        ctx.fillStyle = "rgba(244, 185, 95, 0.16)";
+      } else {
+        ctx.fillStyle = "rgba(255, 255, 255, 0.05)";
+      }
+      ctx.fillRect(mx - zoneW / 2, 108, zoneW, 88);
 
-    // Target badge above string
-    ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
-    ctx.textAlign = "center";
-    const label = onTarget ? "1/2 LOCKED ✓" : "TARGET: 1/2";
-    const pillW = onTarget ? 104 : 96;
-    ctx.fillStyle = onTarget ? "#5cd68d" : "#f4b95f";
-    roundRect(targetX - pillW / 2, 74, pillW, 24, 12);
-    ctx.fill();
-    ctx.fillStyle = "#16100a";
-    ctx.fillText(label, targetX, 90);
+      // Dashed vertical marker line
+      ctx.save();
+      ctx.setLineDash([5, 5]);
+      ctx.strokeStyle = m.completed
+        ? "#5cd68d"
+        : isTarget
+        ? aligned
+          ? "#5cd68d"
+          : "#f4b95f"
+        : "rgba(245, 237, 227, 0.35)";
+      ctx.lineWidth = isTarget ? 2.2 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(mx, 100);
+      ctx.lineTo(mx, 200);
+      ctx.stroke();
+      ctx.restore();
 
-    // Labels under ends
-    ctx.fillStyle = "rgba(245, 237, 227, 0.6)";
+      // Badge above string
+      ctx.font = "700 12px 'Segoe UI', system-ui, sans-serif";
+      ctx.textAlign = "center";
+      const badgeLabel = m.completed ? `${m.id}: ${m.label} ✓` : `${m.id}: ${m.label}`;
+      const pillW = m.completed ? 88 : 74;
+      ctx.fillStyle = m.completed
+        ? "#5cd68d"
+        : isTarget
+        ? aligned
+          ? "#5cd68d"
+          : "#f4b95f"
+        : "#3a3028";
+      roundRect(mx - pillW / 2, 72, pillW, 24, 12);
+      ctx.fill();
+
+      ctx.fillStyle = m.completed || isTarget ? "#16100a" : "#d8c8b6";
+      ctx.fillText(badgeLabel, mx, 88);
+
+      // Small dot directly on string plane to mark position
+      ctx.fillStyle = m.completed || (isTarget && aligned) ? "#5cd68d" : isTarget ? "#f4b95f" : "#b5a392";
+      ctx.beginPath();
+      ctx.arc(mx, STRING_Y, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Label under ruler
+      ctx.fillStyle = m.completed ? "#5cd68d" : isTarget ? "#f4b95f" : "rgba(245, 237, 227, 0.5)";
+      ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+      ctx.fillText(`${m.id} (${m.label})`, mx, rulerY + 28);
+    });
+
+    ctx.fillStyle = "rgba(245, 237, 227, 0.55)";
     ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
+    ctx.textAlign = "center";
     ctx.fillText("0 (Nut)", NUT_X, rulerY + 28);
-    ctx.fillText("1/2", targetX, rulerY + 28);
     ctx.fillText("1 (Tail)", TAIL_X, rulerY + 28);
   }
 
   function drawFixedBridges() {
-    // Left nut
     ctx.fillStyle = "#d9c2a3";
     roundRect(NUT_X - 8, STRING_Y - 6, 16, 42, 4);
     ctx.fill();
     ctx.fillStyle = "#9c8568";
     ctx.fillRect(NUT_X - 8, STRING_Y + 28, 16, 8);
 
-    // Right tailpiece + tuning peg
     ctx.fillStyle = "#d9c2a3";
     roundRect(TAIL_X - 8, STRING_Y - 6, 16, 42, 4);
     ctx.fill();
     ctx.fillStyle = "#9c8568";
     ctx.fillRect(TAIL_X - 8, STRING_Y + 28, 16, 8);
 
-    // Tuning peg on right
     ctx.fillStyle = "#3a3530";
     ctx.beginPath();
     ctx.arc(TAIL_X + 26, STRING_Y + 4, 11, 0, Math.PI * 2);
@@ -478,21 +629,24 @@
     ctx.stroke();
   }
 
-  function drawSegmentString(x1, x2, vib, isActiveColor) {
+  function drawSegmentString(x1, x2, vib, state) {
     const segLen = x2 - x1;
     const steps = 60;
 
-    // Glow when vibrating strongly
     if (vib.amp > 1.2) {
       ctx.save();
-      ctx.strokeStyle = isActiveColor ? "rgba(92, 214, 141, 0.45)" : "rgba(244, 185, 95, 0.42)";
+      ctx.strokeStyle =
+        state === "correct"
+          ? "rgba(92, 214, 141, 0.5)"
+          : state === "incorrect"
+          ? "rgba(224, 108, 92, 0.5)"
+          : "rgba(244, 185, 95, 0.42)";
       ctx.lineWidth = 6;
       ctx.beginPath();
       for (let i = 0; i <= steps; i++) {
         const u = i / steps;
         const x = x1 + u * segLen;
-        const envelope = Math.sin(Math.PI * u);
-        const y = STRING_Y + envelope * Math.sin(vib.phase) * vib.amp;
+        const y = STRING_Y + Math.sin(Math.PI * u) * Math.sin(vib.phase) * vib.amp;
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
@@ -500,15 +654,14 @@
       ctx.restore();
     }
 
-    // Core steel/bronze string
-    ctx.strokeStyle = isActiveColor ? "#a8f0c3" : "#f2e1c6";
+    ctx.strokeStyle =
+      state === "correct" ? "#a8f0c3" : state === "incorrect" ? "#ffb0a6" : "#f2e1c6";
     ctx.lineWidth = 2.6;
     ctx.beginPath();
     for (let i = 0; i <= steps; i++) {
       const u = i / steps;
       const x = x1 + u * segLen;
-      const envelope = Math.sin(Math.PI * u);
-      const y = STRING_Y + envelope * Math.sin(vib.phase) * vib.amp;
+      const y = STRING_Y + Math.sin(Math.PI * u) * Math.sin(vib.phase) * vib.amp;
       if (i === 0) ctx.moveTo(x, y);
       else ctx.lineTo(x, y);
     }
@@ -517,9 +670,10 @@
 
   function drawMovableBridge() {
     const bx = getBridgeX();
-    const onTarget = isOnTarget();
+    const target = getActiveMarker();
+    const onTarget = isOnMarker(target);
+    const isErr = lastCheckState === "incorrect" && feedbackTimer > 0;
 
-    // Base shadow
     ctx.fillStyle = "rgba(0,0,0,0.45)";
     ctx.beginPath();
     ctx.moveTo(bx - 18, 198);
@@ -529,9 +683,12 @@
     ctx.closePath();
     ctx.fill();
 
-    // Bridge body (pyramid/trapezoid)
     const grad = ctx.createLinearGradient(bx - 16, 0, bx + 16, 0);
-    if (onTarget) {
+    if (isErr) {
+      grad.addColorStop(0, "#b84637");
+      grad.addColorStop(0.5, "#f07e6e");
+      grad.addColorStop(1, "#8f3125");
+    } else if (onTarget) {
       grad.addColorStop(0, "#3d9c66");
       grad.addColorStop(0.5, "#6ae69c");
       grad.addColorStop(1, "#2f7d51");
@@ -549,24 +706,20 @@
     ctx.closePath();
     ctx.fill();
 
-    // Highlight border when hovered or dragging
     if (hoverBridge || isDragging) {
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = 2;
       ctx.stroke();
     }
 
-    // Top notch saddle
     ctx.fillStyle = "#1b1410";
     ctx.fillRect(bx - 3, STRING_Y - 3, 6, 4);
 
-    // Handle grip indicator below
-    ctx.fillStyle = onTarget ? "#5cd68d" : "#f4b95f";
+    ctx.fillStyle = isErr ? "#f07e6e" : onTarget ? "#5cd68d" : "#f4b95f";
     ctx.beginPath();
     ctx.arc(bx, 182, 4, 0, Math.PI * 2);
     ctx.fill();
 
-    // Drag prompt label under bridge before player finishes both controls
     if (!progress.mouse || !progress.keys) {
       ctx.font = "600 11px 'Segoe UI', system-ui, sans-serif";
       ctx.fillStyle = "rgba(245, 237, 227, 0.85)";
@@ -578,8 +731,8 @@
   function drawRipple() {
     if (!ripple.active) return;
     ctx.save();
-    ctx.strokeStyle = `rgba(244, 185, 95, ${ripple.alpha})`;
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = `rgba(${ripple.color}, ${ripple.alpha})`;
+    ctx.lineWidth = 2.5;
     ctx.beginPath();
     ctx.arc(ripple.x, ripple.y, ripple.r, 0, Math.PI * 2);
     ctx.stroke();
@@ -590,16 +743,14 @@
     const bx = getBridgeX();
     const leftMid = (NUT_X + bx) / 2;
     const rightMid = (bx + TAIL_X) / 2;
+    const onTarget = isOnMarker(getActiveMarker());
 
     ctx.font = "600 12px 'Segoe UI', system-ui, sans-serif";
     ctx.textAlign = "center";
-
-    // Left active segment label
-    ctx.fillStyle = isOnTarget() ? "#5cd68d" : "#f4b95f";
+    ctx.fillStyle = lastCheckState === "incorrect" && feedbackTimer > 0 ? "#ff9f92" : onTarget ? "#5cd68d" : "#f4b95f";
     ctx.fillText(`Active: ${Math.round(bridgeRatio * 100)}% (${Math.round(getLeftFreq())} Hz)`, leftMid, 128);
 
-    // Right segment label
-    ctx.fillStyle = "rgba(245, 237, 227, 0.52)";
+    ctx.fillStyle = "rgba(245, 237, 227, 0.5)";
     ctx.fillText(`${Math.round((1 - bridgeRatio) * 100)}% (${Math.round(getRightFreq())} Hz)`, rightMid, 128);
   }
 
@@ -617,13 +768,13 @@
     ctx.closePath();
   }
 
-  // Main loop
   let lastTime = performance.now();
   function loop(now) {
     const dt = Math.min((now - lastTime) / 1000, 0.05);
     lastTime = now;
 
-    // Continuous keyboard movement
+    if (feedbackTimer > 0) feedbackTimer = Math.max(0, feedbackTimer - dt);
+
     const fine = keys.has("ShiftLeft") || keys.has("ShiftRight");
     const speed = fine ? 0.08 : 0.34;
     let delta = 0;
@@ -633,7 +784,6 @@
       setBridgeRatio(bridgeRatio + delta, "keys");
     }
 
-    // Update string vibration physics
     if (vibLeft.amp > 0.05) {
       vibLeft.phase += vibLeft.freq * 60 * dt * 2.2;
       vibLeft.amp *= Math.pow(0.28, dt);
@@ -654,13 +804,19 @@
       if (ripple.alpha <= 0) ripple.active = false;
     }
 
-    // Render
+    const leftState =
+      lastCheckState === "incorrect" && feedbackTimer > 0
+        ? "incorrect"
+        : isOnMarker(getActiveMarker())
+        ? "correct"
+        : "normal";
+
     drawBackground();
     drawSoundbox();
-    drawRulerAndTarget();
+    drawRulerAndMarkers();
     drawFixedBridges();
-    drawSegmentString(NUT_X, getBridgeX(), vibLeft, isOnTarget());
-    drawSegmentString(getBridgeX(), TAIL_X, vibRight, false);
+    drawSegmentString(NUT_X, getBridgeX(), vibLeft, leftState);
+    drawSegmentString(getBridgeX(), TAIL_X, vibRight, "normal");
     drawMovableBridge();
     drawRipple();
     drawSegmentLabels();
@@ -668,6 +824,7 @@
     requestAnimationFrame(loop);
   }
 
+  updateObjectiveUI();
   updateReadouts();
   updateChecklistUI();
   requestAnimationFrame(loop);

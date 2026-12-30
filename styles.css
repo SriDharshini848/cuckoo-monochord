@@ -251,6 +251,52 @@ canvas {
   border-color: var(--accent);
 }
 
+.btn.check {
+  background: #3d7ef0;
+  color: #ffffff;
+}
+
+.btn.check:hover {
+  background: #5591f5;
+}
+
+.feedback-banner {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  border: 1px solid var(--border);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  transition: all 0.2s ease;
+}
+
+.feedback-banner .fb-icon {
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.feedback-banner.correct {
+  background: rgba(92, 214, 141, 0.16);
+  border-color: rgba(92, 214, 141, 0.55);
+  color: #bff5d4;
+}
+
+.feedback-banner.incorrect {
+  background: rgba(224, 108, 92, 0.16);
+  border-color: rgba(224, 108, 92, 0.6);
+  color: #ffd0c9;
+  animation: shakeX 0.28s ease;
+}
+
+@keyframes shakeX {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
 .btn.ghost {
   background: transparent;
   color: var(--muted);

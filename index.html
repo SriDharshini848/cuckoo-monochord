@@ -32,8 +32,8 @@
 
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
-        <div class="objective-title">
-          <strong>Goal:</strong> Divide the string in half (<strong>1/2 — Octave</strong>) by moving the bridge to the glowing marker, then pluck the string.
+        <div class="objective-title" id="objectiveTitle">
+          <strong>Challenge 1 of 2:</strong> Move the bridge to Marked Position <strong>A (1/2 — Octave)</strong>, then click <strong>Check Ratio</strong> or pluck.
         </div>
         <div class="checklist">
           <span class="chip" id="chipMouse">
@@ -45,17 +45,26 @@
           <span class="chip" id="chipPluck">
             <span class="dot"></span> Pluck (Click / Space)
           </span>
-          <span class="chip" id="chipDivide">
-            <span class="dot"></span> Divide at 1/2
+          <span class="chip" id="chipMarkA">
+            <span class="dot"></span> A: 1/2 Octave
+          </span>
+          <span class="chip" id="chipMarkB">
+            <span class="dot"></span> B: 2/3 Fifth
           </span>
         </div>
       </section>
+
+      <div class="feedback-banner neutral" id="feedbackBanner" role="status" aria-live="polite">
+        <span class="fb-icon" id="fbIcon">🎯</span>
+        <span class="fb-text" id="fbText">Two marked positions are shown on the string: <strong>A (1/2)</strong> and <strong>B (2/3)</strong>. Move the bridge to <strong>A (1/2)</strong> first.</span>
+      </div>
 
       <div class="canvas-wrap">
         <canvas id="monochordCanvas" width="1100" height="380" aria-label="Interactive monochord"></canvas>
       </div>
 
       <section class="controls">
+        <button id="checkRatioBtn" class="btn check">Check Ratio <kbd>Enter</kbd></button>
         <button id="pluckLeftBtn" class="btn primary">Pluck Left String <kbd>Space</kbd></button>
         <button id="pluckRightBtn" class="btn secondary">Pluck Right String <kbd>R</kbd></button>
         <button id="pluckOpenBtn" class="btn ghost">Reference Open (A3) <kbd>O</kbd></button>
