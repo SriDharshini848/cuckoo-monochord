@@ -201,7 +201,25 @@
 
   const keys = new Set();
   const floatingTexts = [];
+  const victoryParticles = [];
   let audioCtx = null;
+
+  function launchVictoryAnimation() {
+    const colors = ["#f4b95f", "#5cd68d", "#7bc8f6", "#d69df5", "#f59d9d", "#ffffff"];
+    for (let i = 0; i < 120; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const speed = 90 + Math.random() * 260;
+      victoryParticles.push({
+        x: W / 2,
+        y: H / 2,
+        vx: Math.cos(angle) * speed,
+        vy: Math.sin(angle) * speed - 80,
+        size: 3 + Math.random() * 5,
+        color: colors[i % colors.length],
+        alpha: 1,
+      });
+    }
+  }
 
   function ensureAudio() {
     if (!audioCtx) {
@@ -404,8 +422,9 @@
           return;
         }
         completed = true;
-        modalIcon.textContent = "🏆";
-        modalTitle.textContent = "Network Synchronized!";
+        launchVictoryAnimation();
+        modalIcon.textContent = "👑";
+        modalTitle.textContent = "Master Clockmaker!";
         modalTitle.style.color = "#5cd68d";
         modalSub.textContent = `All 4 nodes completed with ${formatTime(timeLeft)} remaining!`;
         modalScore.textContent = score;
@@ -579,8 +598,9 @@
         return;
       }
       completed = true;
-      modalIcon.textContent = "🏆";
-      modalTitle.textContent = "Network Synchronized!";
+      launchVictoryAnimation();
+      modalIcon.textContent = "👑";
+      modalTitle.textContent = "Master Clockmaker!";
       modalTitle.style.color = "#5cd68d";
       modalSub.textContent = `All 4 nodes completed with ${formatTime(timeLeft)} remaining!`;
       modalScore.textContent = score;
@@ -889,6 +909,25 @@
       ctx.fillText(ft.text, ft.x, ft.y);
       ctx.restore();
     });
+
+    for (let i = victoryParticles.length - 1; i >= 0; i--) {
+      const p = victoryParticles[i];
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += 220 * dt;
+      p.alpha -= 0.45 * dt;
+      if (p.alpha <= 0) {
+        victoryParticles.splice(i, 1);
+        continue;
+      }
+      ctx.save();
+      ctx.globalAlpha = p.alpha;
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
 
     requestAnimationFrame(loop);
   }
