@@ -420,7 +420,7 @@
       n.lastState = null;
       n.flashTimer = 0;
     });
-    setFeedback("neutral", "🕸️", "<strong>Puzzle 18:</strong> Align multiple nodes simultaneously! Press <strong>Lock All Aligned</strong> (or <strong>Shift+Enter</strong>) to trigger huge <strong>Combo Chains</strong>.");
+    setFeedback("neutral", "🕸️", "<strong>Puzzle 19:</strong> Moving obstacles block network connections! Watch for <strong>red blocked routes</strong> and switch to an unblocked node.");
     updateUI();
   }
 
@@ -579,13 +579,23 @@
       const ay = a.boxY + a.boxH / 2;
       const bx = b.boxX + b.boxW / 2;
       const by = b.boxY + b.boxH / 2;
+      const midX = (ax + bx) / 2;
+      const midY = (ay + by) / 2;
       const synced = a.locked && b.locked;
+      const blocked = !synced && cuckooWeights.some((cw) => {
+        const wy = cw.yBase + Math.sin(cw.bobPhase) * 26;
+        return Math.hypot(cw.x - midX, wy - midY) < 95;
+      });
 
       ctx.save();
-      ctx.strokeStyle = synced ? "rgba(92, 214, 141, 0.75)" : "rgba(244, 185, 95, 0.25)";
-      ctx.lineWidth = synced ? 4 : 2;
-      ctx.setLineDash(synced ? [] : [6, 6]);
-      ctx.lineDashOffset = -pulsePhase * 22;
+      ctx.strokeStyle = synced
+        ? "rgba(92, 214, 141, 0.78)"
+        : blocked
+        ? "rgba(224, 108, 92, 0.85)"
+        : "rgba(244, 185, 95, 0.28)";
+      ctx.lineWidth = synced ? 4 : blocked ? 3.5 : 2;
+      ctx.setLineDash(synced ? [] : blocked ? [4, 5] : [6, 6]);
+      ctx.lineDashOffset = -pulsePhase * (blocked ? 36 : 22);
       ctx.beginPath();
       ctx.moveTo(ax, ay);
       ctx.lineTo(bx, by);
