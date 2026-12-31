@@ -24,6 +24,7 @@
   ];
 
   const lockBtn = document.getElementById("lockBtn");
+  const lockAllBtn = document.getElementById("lockAllBtn");
   const pluckBtn = document.getElementById("pluckBtn");
   const switchBtn = document.getElementById("switchBtn");
   const restartBtn = document.getElementById("restartBtn");
@@ -419,7 +420,7 @@
       n.lastState = null;
       n.flashTimer = 0;
     });
-    setFeedback("neutral", "🕸️", "<strong>Puzzle 17:</strong> Alternating pendulum directions pull each bridge! Avoid all 3 cuckoo weights and lock <strong>5/8 → 5/7 → 8/15 → 9/16</strong>.");
+    setFeedback("neutral", "🕸️", "<strong>Puzzle 18:</strong> Align multiple nodes simultaneously! Press <strong>Lock All Aligned</strong> (or <strong>Shift+Enter</strong>) to trigger huge <strong>Combo Chains</strong>.");
     updateUI();
   }
 
@@ -495,12 +496,59 @@
     if (e.code === "Digit3") return switchNode(2);
     if (e.code === "Digit4") return switchNode(3);
     if (e.code === "Space" && !e.repeat) return pluckNode(activeIndex);
-    if (e.code === "Enter" && !e.repeat) return lockActiveNode();
+    if (e.code === "Enter" && !e.repeat) {
+      if (e.shiftKey) return lockAllAligned();
+      return lockActiveNode();
+    }
     keys.add(e.code);
   });
   window.addEventListener("keyup", (e) => keys.delete(e.code));
 
+  function lockAllAligned() {
+    if ((completed || timedOut) && !freePlay) return;
+    const ready = nodes.filter((n) => !n.locked && isOnTarget(n) && !isNodeBlocked(n));
+    if (ready.length === 0) {
+      playErrorBuzz();
+      setFeedback("incorrect", "⚠️", "<strong>No safe aligned nodes!</strong> Align one or more unblocked nodes first, then press <strong>Lock All Aligned</strong>.");
+      return;
+    }
+    let totalPts = 0;
+    ready.forEach((n) => {
+      n.locked = true;
+      n.lastState = "correct";
+      n.flashTimer = 1.0;
+      combo += 1;
+      if (combo > maxCombo) maxCombo = combo;
+      const pts = 100 * combo;
+      totalPts += pts;
+      score += pts;
+      spawnFloat(getBridgeX(n), n.stringY - 30, `+${pts} CHAIN x${combo}!`, "#ffd085");
+      playTone(getFreq(n), 1.5);
+    });
+    if (ready.length >= 2) {
+      const bonus = ready.length * 75;
+      score += bonus;
+      totalPts += bonus;
+    }
+    if (nodes.every((n) => n.locked)) {
+      completed = true;
+      modalIcon.textContent = "🏆";
+      modalTitle.textContent = "Network Synchronized!";
+      modalTitle.style.color = "#5cd68d";
+      modalSub.textContent = `All 4 nodes completed with ${formatTime(timeLeft)} remaining!`;
+      modalScore.textContent = score;
+      modalCombo.textContent = `x${maxCombo}`;
+      setFeedback("correct", "🏆", `<strong>Combo Chain Finish!</strong> +${totalPts} pts • Final Score: <strong>${score}</strong>.`);
+      updateUI();
+      setTimeout(() => resultModal.classList.remove("hidden"), 650);
+    } else {
+      setFeedback("correct", "⚡", `<strong>Simultaneous Lock (${ready.length} nodes)!</strong> +${totalPts} pts • Combo <strong>x${combo}</strong>!`);
+      updateUI();
+    }
+  }
+
   lockBtn.addEventListener("click", lockActiveNode);
+  lockAllBtn.addEventListener("click", lockAllAligned);
   pluckBtn.addEventListener("click", () => pluckNode(activeIndex));
   switchBtn.addEventListener("click", () => switchNode());
   restartBtn.addEventListener("click", resetGame);
