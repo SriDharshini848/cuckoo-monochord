@@ -172,7 +172,32 @@
   let score = 0;
   let combo = 0;
   let maxCombo = 0;
+  let stage = 1;
   let pulsePhase = 0;
+
+  const STAGE_2_TARGETS = [
+    { ratio: 3 / 5, label: "3/5" },
+    { ratio: 4 / 7, label: "4/7" },
+    { ratio: 7 / 12, label: "7/12" },
+    { ratio: 11 / 16, label: "11/16" },
+  ];
+
+  function advanceToStage2() {
+    stage = 2;
+    if (!freePlay) timeLeft += 15;
+    nodes.forEach((n, i) => {
+      n.targetRatio = STAGE_2_TARGETS[i].ratio;
+      n.targetLabel = STAGE_2_TARGETS[i].label;
+      n.locked = false;
+      n.lastState = null;
+      n.ratio = n.startRatio;
+      chips[i].innerHTML = `<span class="dot"></span> ${i + 1}. Node ${i + 1} (${n.targetLabel})`;
+    });
+    cuckooWeights.forEach((cw) => (cw.speed += 35));
+    activeIndex = 0;
+    setFeedback("correct", "🚀", "<strong>Stage 2/2 Unlocked (+15s)!</strong> New ratio targets: <strong>3/5 → 4/7 → 7/12 → 11/16</strong> with faster blocked pathways!");
+    updateUI();
+  }
 
   const keys = new Set();
   const floatingTexts = [];
@@ -374,6 +399,10 @@
 
       const nextIdx = getNextUnlockedIndex();
       if (nextIdx === -1) {
+        if (stage === 1 && !freePlay) {
+          advanceToStage2();
+          return;
+        }
         completed = true;
         modalIcon.textContent = "🏆";
         modalTitle.textContent = "Network Synchronized!";
@@ -414,12 +443,22 @@
     score = 0;
     combo = 0;
     maxCombo = 0;
+    stage = 1;
     floatingTexts.length = 0;
-    nodes.forEach((n) => {
+    const s1 = [
+      { ratio: 5 / 8, label: "5/8" },
+      { ratio: 5 / 7, label: "5/7" },
+      { ratio: 8 / 15, label: "8/15" },
+      { ratio: 9 / 16, label: "9/16" },
+    ];
+    nodes.forEach((n, i) => {
+      n.targetRatio = s1[i].ratio;
+      n.targetLabel = s1[i].label;
       n.ratio = n.startRatio;
       n.locked = false;
       n.lastState = null;
       n.flashTimer = 0;
+      chips[i].innerHTML = `<span class="dot"></span> ${i + 1}. Node ${i + 1} (${n.targetLabel})`;
     });
     setFeedback("neutral", "🕸️", "<strong>Puzzle 20:</strong> Complex ratios + alternating pendulums + 3 cuckoo weights! Every locked node grants <strong>+5s countdown extension</strong>.");
     updateUI();
@@ -535,6 +574,10 @@
       timeLeft += 5;
     }
     if (nodes.every((n) => n.locked)) {
+      if (stage === 1 && !freePlay) {
+        advanceToStage2();
+        return;
+      }
       completed = true;
       modalIcon.textContent = "🏆";
       modalTitle.textContent = "Network Synchronized!";
