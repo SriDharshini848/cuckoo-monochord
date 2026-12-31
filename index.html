@@ -3,20 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Cuckoo Monochord — Three Connected Nodes</title>
+  <title>Cuckoo Monochord — Puzzle 16: 4-Node Network</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="app">
     <header class="topbar">
       <div class="brand">
-        <span class="badge">PUZZLE 15</span>
+        <span class="badge">PUZZLE 16</span>
         <h1>Cuckoo Monochord</h1>
       </div>
       <div class="readouts">
         <div class="readout timer-box" id="timerBox">
           <span class="label">TIMER</span>
-          <span class="value" id="timerText">1:00</span>
+          <span class="value" id="timerText">1:15</span>
         </div>
         <div class="readout score-box">
           <span class="label">SCORE</span>
@@ -27,12 +27,12 @@
           <span class="value" id="comboText">x0</span>
         </div>
         <div class="readout">
-          <span class="label">ACTIVE NODE</span>
+          <span class="label">ACTIVE</span>
           <span class="value" id="activeNodeText">Node 1</span>
         </div>
         <div class="readout">
           <span class="label">RATIO</span>
-          <span class="value" id="ratioText">0.28</span>
+          <span class="value" id="ratioText">0.26</span>
         </div>
         <button id="muteBtn" class="icon-btn" title="Toggle Sound" aria-label="Toggle Sound">🔊</button>
       </div>
@@ -41,31 +41,23 @@
     <main class="stage">
       <section class="objective-bar" id="objectiveBar">
         <div class="objective-title" id="objectiveTitle">
-          <strong>Order:</strong> Watch each <strong>moving pendulum</strong> pulling its bridge! Complete <strong>Node 1 → Node 2 → Node 3</strong> in sequence for <strong>Combo Rewards</strong>.
+          <strong>Network Order:</strong> Lock <strong>Node 1 → 2 → 3 → 4</strong> across the interconnected 4-node monochord network!
         </div>
         <div class="checklist">
-          <span class="chip" id="chipN1">
-            <span class="dot"></span> 1. Short (5/8)
-          </span>
-          <span class="chip" id="chipN2">
-            <span class="dot"></span> 2. Medium (5/7)
-          </span>
-          <span class="chip" id="chipN3">
-            <span class="dot"></span> 3. Long (8/15)
-          </span>
-          <span class="chip" id="chipSwitch">
-            <span class="dot"></span> Switch (Tab / 1-3)
-          </span>
+          <span class="chip" id="chipN1"><span class="dot"></span> 1. Node 1 (5/8)</span>
+          <span class="chip" id="chipN2"><span class="dot"></span> 2. Node 2 (5/7)</span>
+          <span class="chip" id="chipN3"><span class="dot"></span> 3. Node 3 (8/15)</span>
+          <span class="chip" id="chipN4"><span class="dot"></span> 4. Node 4 (9/16)</span>
         </div>
       </section>
 
       <div class="feedback-banner neutral" id="feedbackBanner" role="status" aria-live="polite">
-        <span class="fb-icon" id="fbIcon">🔥</span>
-        <span class="fb-text" id="fbText"><strong>Puzzle 15:</strong> 3 fast-moving <strong>cuckoo weights</strong> patrol the nodes! Complete all consecutive divisions (<strong>5/8 → 5/7 → 8/15</strong>) before time runs out.</span>
+        <span class="fb-icon" id="fbIcon">🕸️</span>
+        <span class="fb-text" id="fbText"><strong>Puzzle 16:</strong> Interconnected 4-node network with complex ratios (<strong>5/8 → 5/7 → 8/15 → 9/16</strong>) and 3 patrolling cuckoo weights. Incorrect locks cost <strong>-5s</strong>!</span>
       </div>
 
       <div class="canvas-wrap">
-        <canvas id="monochordCanvas" width="1120" height="380" aria-label="Three connected monochord nodes"></canvas>
+        <canvas id="monochordCanvas" width="1120" height="510" aria-label="Four interconnected monochord nodes"></canvas>
       </div>
 
       <section class="controls">
@@ -74,7 +66,7 @@
         <button id="switchBtn" class="btn secondary">Switch Node <kbd>Tab</kbd></button>
         <button id="restartBtn" class="btn ghost">Restart</button>
         <div class="hints">
-          <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> or <kbd>Tab</kbd> Switch</span>
+          <span><kbd>1</kbd>–<kbd>4</kbd> or <kbd>Tab</kbd> Switch</span>
           <span><kbd>←</kbd> <kbd>→</kbd> Move Bridge</span>
           <span><kbd>Shift</kbd> Fine Tune</span>
         </div>
@@ -86,8 +78,8 @@
   <div class="modal-backdrop hidden" id="resultModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
     <div class="modal">
       <div class="modal-icon" id="modalIcon">🏆</div>
-      <h2 id="modalTitle">Level 3 Unlocked!</h2>
-      <p class="modal-sub" id="modalSub">All 3 connected nodes completed before the countdown reached zero!</p>
+      <h2 id="modalTitle">Network Synchronized!</h2>
+      <p class="modal-sub" id="modalSub">All 4 interconnected monochord nodes locked in sequence.</p>
       <div class="discovery-card">
         <div class="fact">
           <span class="fact-label">FINAL SCORE</span>
@@ -99,8 +91,8 @@
           <span class="fact-val" id="modalCombo">x0</span>
         </div>
       </div>
-      <p class="modal-desc" id="modalDesc">
-        You synchronized short, medium, and long monochord strings in order.
+      <p class="modal-desc">
+        You mastered the 4-bridge interconnected monochord network with complex ratios!
       </p>
       <div class="modal-actions">
         <button id="replayBtn" class="btn primary">Play Again</button>
