@@ -366,7 +366,7 @@
       n.flashTimer = 1.0;
       combo += 1;
       if (combo > maxCombo) maxCombo = combo;
-      const pts = 100 * combo;
+      const pts = 150 * combo;
       score += pts;
       if (!freePlay) timeLeft += 5;
       spawnFloat(getBridgeX(n), n.stringY - 30, combo > 1 ? `+${pts} x${combo} +5s!` : `+${pts} +5s`, combo > 1 ? "#ffd085" : "#5cd68d");
@@ -520,14 +520,14 @@
       n.flashTimer = 1.0;
       combo += 1;
       if (combo > maxCombo) maxCombo = combo;
-      const pts = 100 * combo;
+      const pts = 150 * combo;
       totalPts += pts;
       score += pts;
       spawnFloat(getBridgeX(n), n.stringY - 30, `+${pts} CHAIN x${combo}!`, "#ffd085");
       playTone(getFreq(n), 1.5);
     });
     if (ready.length >= 2) {
-      const bonus = ready.length * 75;
+      const bonus = ready.length * 120;
       score += bonus;
       totalPts += bonus;
       if (!freePlay) timeLeft += 5 * ready.length;
@@ -775,7 +775,8 @@
 
     nodes.forEach((n, idx) => {
       if (!n.locked) {
-        n.pendulum.phase += n.pendulum.speed * dt;
+        const dynamicSpeed = n.pendulum.speed + Math.sin(pulsePhase * 2.2 + idx * 1.3) * 1.15;
+        n.pendulum.phase += dynamicSpeed * dt;
         n.pendulum.angle = Math.sin(n.pendulum.phase) * n.pendulum.maxAngle * n.pendulum.dir;
         if (draggingIndex !== idx) {
           n.ratio = Math.max(MIN_RATIO, Math.min(MAX_RATIO, n.ratio + Math.sin(n.pendulum.angle) * n.pendulum.pull * dt));
