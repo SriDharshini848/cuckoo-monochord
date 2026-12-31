@@ -44,7 +44,7 @@
   const MIN_RATIO = 0.15;
   const MAX_RATIO = 0.85;
   const TOLERANCE = 0.028;
-  const PUZZLE_DURATION = 75;
+  const PUZZLE_DURATION = 60;
 
   // 2x2 Interconnected Monochord Network (4 nodes, 4 movable bridges, complex ratios)
   const nodes = [
@@ -460,7 +460,7 @@
       n.flashTimer = 0;
       chips[i].innerHTML = `<span class="dot"></span> ${i + 1}. Node ${i + 1} (${n.targetLabel})`;
     });
-    setFeedback("neutral", "🕸️", "<strong>Puzzle 20:</strong> Complex ratios + alternating pendulums + 3 cuckoo weights! Every locked node grants <strong>+5s countdown extension</strong>.");
+    setFeedback("neutral", "🏆", "<strong>FINAL CHALLENGE:</strong> Clear <strong>Stage 1 & Stage 2</strong> in <strong>1:00</strong>! Every lock grants <strong>+5s</strong>; errors cost <strong>-5s</strong>.");
     updateUI();
   }
 
