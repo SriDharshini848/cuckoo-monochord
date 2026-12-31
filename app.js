@@ -368,7 +368,8 @@
       if (combo > maxCombo) maxCombo = combo;
       const pts = 100 * combo;
       score += pts;
-      spawnFloat(getBridgeX(n), n.stringY - 30, combo > 1 ? `+${pts} x${combo}!` : `+${pts}`, combo > 1 ? "#ffd085" : "#5cd68d");
+      if (!freePlay) timeLeft += 5;
+      spawnFloat(getBridgeX(n), n.stringY - 30, combo > 1 ? `+${pts} x${combo} +5s!` : `+${pts} +5s`, combo > 1 ? "#ffd085" : "#5cd68d");
       playTone(getFreq(n), 1.5);
 
       const nextIdx = getNextUnlockedIndex();
@@ -420,7 +421,7 @@
       n.lastState = null;
       n.flashTimer = 0;
     });
-    setFeedback("neutral", "🕸️", "<strong>Puzzle 19:</strong> Moving obstacles block network connections! Watch for <strong>red blocked routes</strong> and switch to an unblocked node.");
+    setFeedback("neutral", "🕸️", "<strong>Puzzle 20:</strong> Complex ratios + alternating pendulums + 3 cuckoo weights! Every locked node grants <strong>+5s countdown extension</strong>.");
     updateUI();
   }
 
@@ -529,6 +530,9 @@
       const bonus = ready.length * 75;
       score += bonus;
       totalPts += bonus;
+      if (!freePlay) timeLeft += 5 * ready.length;
+    } else if (!freePlay) {
+      timeLeft += 5;
     }
     if (nodes.every((n) => n.locked)) {
       completed = true;
