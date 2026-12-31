@@ -67,7 +67,7 @@
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
-      pendulum: { angle: 0, speed: 1.9, maxAngle: 0.42, pull: 0.036, phase: 0 },
+      pendulum: { angle: 0, speed: 1.9, maxAngle: 0.42, pull: 0.036, phase: 0, dir: 1 },
       accent: "#f4b95f",
     },
     {
@@ -90,7 +90,7 @@
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
-      pendulum: { angle: 0, speed: 2.3, maxAngle: 0.45, pull: 0.042, phase: 1.4 },
+      pendulum: { angle: 0, speed: 2.3, maxAngle: 0.45, pull: 0.042, phase: 1.4, dir: -1 },
       accent: "#7bc8f6",
     },
     {
@@ -113,7 +113,7 @@
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
-      pendulum: { angle: 0, speed: 1.65, maxAngle: 0.4, pull: 0.032, phase: 2.6 },
+      pendulum: { angle: 0, speed: 1.65, maxAngle: 0.4, pull: 0.032, phase: 2.6, dir: -1 },
       accent: "#d69df5",
     },
     {
@@ -136,7 +136,7 @@
       lastState: null,
       flashTimer: 0,
       vib: { amp: 0, phase: 0, freq: 1 },
-      pendulum: { angle: 0, speed: 2.1, maxAngle: 0.44, pull: 0.038, phase: 3.9 },
+      pendulum: { angle: 0, speed: 2.1, maxAngle: 0.44, pull: 0.038, phase: 3.9, dir: 1 },
       accent: "#f59d9d",
     },
   ];
@@ -419,7 +419,7 @@
       n.lastState = null;
       n.flashTimer = 0;
     });
-    setFeedback("neutral", "🕸️", "<strong>Puzzle 16:</strong> Interconnected 4-node network with complex ratios (<strong>5/8 → 5/7 → 8/15 → 9/16</strong>) and 3 patrolling cuckoo weights. Incorrect locks cost <strong>-5s</strong>!");
+    setFeedback("neutral", "🕸️", "<strong>Puzzle 17:</strong> Alternating pendulum directions pull each bridge! Avoid all 3 cuckoo weights and lock <strong>5/8 → 5/7 → 8/15 → 9/16</strong>.");
     updateUI();
   }
 
@@ -638,6 +638,22 @@
       ctx.lineWidth = isActive ? 2 : 1.5;
       ctx.stroke();
     }
+
+    // Small alternating pendulum indicator inside each node header
+    const pivX = n.boxX + n.boxW / 2;
+    const pivY = n.boxY + 12;
+    const bobX = pivX + Math.sin(n.pendulum.angle) * 24;
+    const bobY = pivY + Math.cos(n.pendulum.angle) * 24;
+    ctx.strokeStyle = n.locked ? "#5cd68d" : n.accent;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(pivX, pivY);
+    ctx.lineTo(bobX, bobY);
+    ctx.stroke();
+    ctx.fillStyle = n.locked ? "#5cd68d" : n.accent;
+    ctx.beginPath();
+    ctx.arc(bobX, bobY, 5, 0, Math.PI * 2);
+    ctx.fill();
   }
 
   function drawSegment(x1, x2, y0, vib, color) {
@@ -698,7 +714,7 @@
     nodes.forEach((n, idx) => {
       if (!n.locked) {
         n.pendulum.phase += n.pendulum.speed * dt;
-        n.pendulum.angle = Math.sin(n.pendulum.phase) * n.pendulum.maxAngle;
+        n.pendulum.angle = Math.sin(n.pendulum.phase) * n.pendulum.maxAngle * n.pendulum.dir;
         if (draggingIndex !== idx) {
           n.ratio = Math.max(MIN_RATIO, Math.min(MAX_RATIO, n.ratio + Math.sin(n.pendulum.angle) * n.pendulum.pull * dt));
           if (idx === activeIndex) updateUI();
