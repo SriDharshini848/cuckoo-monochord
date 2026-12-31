@@ -174,6 +174,19 @@
       maxX: W - 70,
       colorTop: "#f09a4e",
     },
+    {
+      label: "W3",
+      x: W / 2,
+      dir: 1,
+      speed: 270,
+      bobPhase: 3.4,
+      bobSpeed: 5.5,
+      width: 36,
+      height: 48,
+      minX: 70,
+      maxX: W - 70,
+      colorTop: "#c95ca8",
+    },
   ];
 
   function isNodeBlocked(n) {
@@ -462,7 +475,7 @@
     setFeedback(
       "neutral",
       "🔥",
-      "Fast-moving <strong>cuckoo weights</strong> patrol the nodes! Lock <strong>5/8 → 5/7 → 8/15</strong> in sequence. Incorrect locks cost <strong>-5s</strong>!"
+      "<strong>Puzzle 15:</strong> 3 fast-moving <strong>cuckoo weights</strong> patrol the nodes! Complete all consecutive divisions (<strong>5/8 → 5/7 → 8/15</strong>) before time runs out."
     );
     updateUI();
   }
